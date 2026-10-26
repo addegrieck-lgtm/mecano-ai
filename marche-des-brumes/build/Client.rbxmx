@@ -1,0 +1,166 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="Folder" referent="RBX20"><Properties><string name="Name">Client</string></Properties><Item class="Folder" referent="RBX21"><Properties><string name="Name">Controllers</string></Properties><Item class="ModuleScript" referent="RBX22"><Properties><string name="Name">HudController</string><ProtectedString name="Source"><![CDATA[--[[
+	HudController
+	----------------------------------------------------------------
+	Interface de base, pensée MOBILE D'ABORD :
+	  - tailles en « Scale » (proportion de l'écran), pas en pixels
+	  - texte qui s'adapte (TextScaled) avec une taille minimale lisible
+	  - rien de cliquable en phase 0, mais les futurs boutons feront
+	    au moins ~15 % de la hauteur de l'écran sur téléphone
+
+	Phase 0 : affiche un bandeau « Écus » (valeur fictive) et les
+	notifications envoyées par le serveur.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local NOTIFY_COLORS = {
+	info = Color3.fromRGB(60, 50, 40),
+	succes = Color3.fromRGB(70, 110, 50),
+	erreur = Color3.fromRGB(140, 50, 40),
+}
+local NOTIFY_DURATION = 4 -- secondes d'affichage d'une notification
+
+local HudController = {}
+
+local screenGui: ScreenGui
+local currencyLabel: TextLabel
+local notifyLabel: TextLabel
+local notifyToken = 0 -- pour qu'une ancienne notification n'efface pas la nouvelle
+
+-- Crée un TextLabel lisible sur petit écran
+local function makeLabel(parent: Instance, name: string): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.BackgroundTransparency = 0.15
+	label.BackgroundColor3 = NOTIFY_COLORS.info
+	label.TextColor3 = Color3.fromRGB(255, 240, 215)
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.Parent = parent
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.25, 0)
+	corner.Parent = label
+
+	local sizeLimit = Instance.new("UITextSizeConstraint")
+	sizeLimit.MinTextSize = 14
+	sizeLimit.MaxTextSize = 32
+	sizeLimit.Parent = label
+
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0.04, 0)
+	padding.PaddingRight = UDim.new(0.04, 0)
+	padding.Parent = label
+
+	return label
+end
+
+local function showNotification(message: string, kind: string?)
+	notifyToken += 1
+	local myToken = notifyToken
+
+	notifyLabel.Text = message
+	notifyLabel.BackgroundColor3 = NOTIFY_COLORS[kind or "info"] or NOTIFY_COLORS.info
+	notifyLabel.Visible = true
+	notifyLabel.Position = UDim2.fromScale(0.5, 0.2)
+	TweenService:Create(notifyLabel, TweenInfo.new(0.25), { Position = UDim2.fromScale(0.5, 0.15) }):Play()
+
+	task.delay(NOTIFY_DURATION, function()
+		if notifyToken == myToken then
+			notifyLabel.Visible = false
+		end
+	end)
+end
+
+function HudController.Init(_controllers)
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+	screenGui = Instance.new("ScreenGui")
+	screenGui.Name = "Hud"
+	screenGui.ResetOnSpawn = false -- l'interface survit à la mort du personnage
+	screenGui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets -- évite l'encoche des téléphones
+	screenGui.Parent = playerGui
+
+	-- Bandeau de monnaie en haut au centre
+	currencyLabel = makeLabel(screenGui, "Currency")
+	currencyLabel.AnchorPoint = Vector2.new(0.5, 0)
+	currencyLabel.Position = UDim2.fromScale(0.5, 0.02)
+	currencyLabel.Size = UDim2.fromScale(0.35, 0.07)
+	currencyLabel.Text = "— " .. Config.Currency.Name
+
+	-- Zone de notification (cachée par défaut)
+	notifyLabel = makeLabel(screenGui, "Notification")
+	notifyLabel.AnchorPoint = Vector2.new(0.5, 0)
+	notifyLabel.Size = UDim2.fromScale(0.7, 0.08)
+	notifyLabel.Visible = false
+
+	-- Connecté dès Init : le message de bienvenue arrive juste après « ClientReady »
+	Remotes.Get("Notify").OnClientEvent:Connect(showNotification)
+end
+
+function HudController.Start()
+	-- Les vraies données arriveront en phase 2 ; on affiche déjà la monnaie si elle est envoyée
+	Remotes.Get("DataUpdated").OnClientEvent:Connect(function(data)
+		if typeof(data) == "table" and typeof(data.Coins) == "number" then
+			currencyLabel.Text = string.format("%d %s", math.floor(data.Coins), Config.Currency.Name)
+		end
+	end)
+end
+
+return HudController
+]]></ProtectedString></Properties></Item></Item><Item class="LocalScript" referent="RBX23"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[--[[
+	Main (LocalScript client) — point de départ de TOUT le client
+	----------------------------------------------------------------
+	Même principe que le serveur : chaque contrôleur est un ModuleScript
+	du dossier Controllers avec Init(controllers) et Start().
+
+	Le client ne fait QUE :
+	  - afficher l'interface et les effets
+	  - envoyer des intentions au serveur via les RemoteEvents
+	Il ne décide jamais de l'argent, de l'inventaire ou d'un vol.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+
+local CONTROLLER_ORDER = {
+	"HudController",
+}
+
+local controllersFolder = script.Parent:WaitForChild("Controllers")
+local controllers = {}
+
+for _, name in CONTROLLER_ORDER do
+	local module = controllersFolder:FindFirstChild(name)
+	if module then
+		controllers[name] = require(module)
+	else
+		warn("[Client] Contrôleur manquant : " .. name)
+	end
+end
+
+for _, name in CONTROLLER_ORDER do
+	local controller = controllers[name]
+	if controller and controller.Init then
+		controller.Init(controllers)
+	end
+end
+
+for _, name in CONTROLLER_ORDER do
+	local controller = controllers[name]
+	if controller and controller.Start then
+		task.spawn(controller.Start)
+	end
+end
+
+-- Tout est prêt : on prévient le serveur
+Remotes.Get("ClientReady"):FireServer()
+print("[Client] prêt")
+]]></ProtectedString></Properties></Item></Item></roblox>

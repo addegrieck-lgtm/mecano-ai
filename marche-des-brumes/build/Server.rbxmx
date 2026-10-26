@@ -1,0 +1,392 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="Folder" referent="RBX3"><Properties><string name="Name">Server</string></Properties><Item class="Folder" referent="RBX4"><Properties><string name="Name">Lib</string></Properties><Item class="ModuleScript" referent="RBX5"><Properties><string name="Name">Network</string><ProtectedString name="Source"><![CDATA[--[[
+	Network (ModuleScript serveur)
+	----------------------------------------------------------------
+	Point d'entrée UNIQUE pour écouter les RemoteEvents côté serveur.
+	Chaque écoute passe par Network.On(), qui ajoute automatiquement :
+	  - un cooldown par joueur et par remote (anti-spam / anti-exploit)
+	  - une protection pcall : une erreur dans un handler est journalisée
+	    sans faire planter le reste du serveur
+
+	Les handlers doivent quand même vérifier eux-mêmes le TYPE et la
+	VALEUR des arguments reçus (voir Validate.luau) : un exploiteur
+	peut envoyer n'importe quoi.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local Network = {}
+
+-- lastCall[player][remoteName] = os.clock() du dernier appel accepté
+local lastCall: { [Player]: { [string]: number } } = {}
+
+Players.PlayerRemoving:Connect(function(player)
+	lastCall[player] = nil
+end)
+
+-- Écoute un remote client -> serveur.
+-- options.Cooldown : secondes minimum entre deux appels (défaut : Config.Network.DefaultCooldown)
+function Network.On(name: string, handler: (Player, ...any) -> (), options: { Cooldown: number? }?)
+	local cooldown = (options and options.Cooldown) or Config.Network.DefaultCooldown
+	local remote = Remotes.Get(name)
+
+	remote.OnServerEvent:Connect(function(player, ...)
+		-- 1) Cooldown : on ignore silencieusement les appels trop rapprochés
+		local now = os.clock()
+		local calls = lastCall[player]
+		if not calls then
+			calls = {}
+			lastCall[player] = calls
+		end
+		local previous = calls[name]
+		if previous and now - previous < cooldown then
+			return
+		end
+		calls[name] = now
+
+		-- 2) Exécution protégée
+		local ok, err = pcall(handler, player, ...)
+		if not ok then
+			warn(string.format("[Network] Erreur dans %s (joueur %s) : %s", name, player.Name, tostring(err)))
+		end
+	end)
+end
+
+-- Envoie un message serveur -> un client
+function Network.Fire(player: Player, name: string, ...: any)
+	Remotes.Get(name):FireClient(player, ...)
+end
+
+-- Envoie un message serveur -> tous les clients
+function Network.FireAll(name: string, ...: any)
+	Remotes.Get(name):FireAllClients(...)
+end
+
+return Network
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX6"><Properties><string name="Name">Validate</string><ProtectedString name="Source"><![CDATA[--[[
+	Validate (ModuleScript serveur)
+	----------------------------------------------------------------
+	Petites fonctions pour vérifier ce que le client envoie.
+	Chaque fonction renvoie true si la valeur est acceptable.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+local Validate = {}
+
+-- Chaîne non vide, de longueur raisonnable
+function Validate.String(value: any, maxLength: number?): boolean
+	return typeof(value) == "string"
+		and #value > 0
+		and #value <= (maxLength or Config.Network.MaxStringLength)
+end
+
+-- Nombre entier fini compris entre min et max (inclus)
+function Validate.Integer(value: any, min: number, max: number): boolean
+	return typeof(value) == "number"
+		and value == value -- exclut NaN
+		and value % 1 == 0
+		and value >= min
+		and value <= max
+end
+
+-- La valeur est une clé existante d'une table de Config (ex. un id de potion)
+function Validate.Key(value: any, tbl: { [string]: any }): boolean
+	return Validate.String(value) and tbl[value] ~= nil
+end
+
+-- Le personnage du joueur est vivant ; renvoie sa HumanoidRootPart
+function Validate.GetRoot(player: Player): BasePart?
+	local character = player.Character
+	if not character then
+		return nil
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return nil
+	end
+	return character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+-- Le joueur est à moins de maxDistance studs d'une position
+function Validate.IsNear(player: Player, position: Vector3, maxDistance: number): boolean
+	local root = Validate.GetRoot(player)
+	return root ~= nil and (root.Position - position).Magnitude <= maxDistance
+end
+
+return Validate
+]]></ProtectedString></Properties></Item></Item><Item class="Script" referent="RBX7"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[--[[
+	Main (Script serveur) — point de départ de TOUT le serveur
+	----------------------------------------------------------------
+	1. Crée les RemoteEvents (Remotes.Init)
+	2. Charge chaque service dans l'ordre de SERVICE_ORDER
+	3. Appelle Init() sur tous les services (préparation, sans dépendance)
+	4. Appelle Start() sur tous les services (le jeu démarre)
+
+	Un service est un ModuleScript du dossier Services qui renvoie
+	une table avec (facultatif) Init(services) et Start().
+	`services` permet à un service d'utiliser les autres, par exemple
+	services.DataService.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Remotes = require(Shared:WaitForChild("Remotes"))
+
+-- Ordre de chargement : les services dont les autres dépendent en premier
+local SERVICE_ORDER = {
+	"NotificationService",
+	"DataService",
+	"PlotService",
+	"MarketService",
+	"HarvestService",
+	"CraftService",
+	"UpgradeService",
+	"TheftService",
+	"GuardService",
+	"FactionService",
+	"MonetizationService",
+}
+
+Remotes.Init()
+
+local servicesFolder = script.Parent:WaitForChild("Services")
+local services = {}
+
+for _, name in SERVICE_ORDER do
+	local module = servicesFolder:FindFirstChild(name)
+	if module then
+		services[name] = require(module)
+	else
+		warn("[Serveur] Service manquant : " .. name)
+	end
+end
+
+for _, name in SERVICE_ORDER do
+	local service = services[name]
+	if service and service.Init then
+		service.Init(services)
+	end
+end
+
+for _, name in SERVICE_ORDER do
+	local service = services[name]
+	if service and service.Start then
+		-- task.spawn : un service lent ou en erreur ne bloque pas les autres
+		task.spawn(service.Start)
+	end
+end
+
+print("[Serveur] Marché des Brumes démarré (" .. #SERVICE_ORDER .. " services)")
+]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX8"><Properties><string name="Name">Services</string></Properties><Item class="ModuleScript" referent="RBX9"><Properties><string name="Name">CraftService</string><ProtectedString name="Source"><![CDATA[--[[
+	CraftService
+	----------------------------------------------------------------
+	Chaudrons, recettes, temps de fabrication calculés côté serveur.
+	Phase 3 : à implémenter. Pour l'instant ce module ne fait
+	que signaler qu'il est chargé.
+]]
+
+local CraftService = {}
+
+function CraftService.Init(_services) end
+
+function CraftService.Start()
+	print("[Serveur] CraftService chargé (implémentation en phase 3)")
+end
+
+return CraftService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX10"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[--[[
+	DataService
+	----------------------------------------------------------------
+	Chargement / sauvegarde des données joueur (DataStore, UpdateAsync, retries, autosave, BindToClose, verrou de session anti-duplication).
+	Phase 2 : à implémenter. Pour l'instant ce module ne fait
+	que signaler qu'il est chargé.
+]]
+
+local DataService = {}
+
+function DataService.Init(_services) end
+
+function DataService.Start()
+	print("[Serveur] DataService chargé (implémentation en phase 2)")
+end
+
+return DataService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX11"><Properties><string name="Name">FactionService</string><ProtectedString name="Source"><![CDATA[--[[
+	FactionService
+	----------------------------------------------------------------
+	Factions inter-serveurs : création, invitations, rangs, banque, bonus, classement.
+	Phase 6 : à implémenter. Pour l'instant ce module ne fait
+	que signaler qu'il est chargé.
+]]
+
+local FactionService = {}
+
+function FactionService.Init(_services) end
+
+function FactionService.Start()
+	print("[Serveur] FactionService chargé (implémentation en phase 6)")
+end
+
+return FactionService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX12"><Properties><string name="Name">GuardService</string><ProtectedString name="Source"><![CDATA[--[[
+	GuardService
+	----------------------------------------------------------------
+	Descentes aléatoires de la garde royale sur le marché.
+	Phase 5 : à implémenter. Pour l'instant ce module ne fait
+	que signaler qu'il est chargé.
+]]
+
+local GuardService = {}
+
+function GuardService.Init(_services) end
+
+function GuardService.Start()
+	print("[Serveur] GuardService chargé (implémentation en phase 5)")
+end
+
+return GuardService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX13"><Properties><string name="Name">HarvestService</string><ProtectedString name="Source"><![CDATA[--[[
+	HarvestService
+	----------------------------------------------------------------
+	Nœuds de ressources sur les 3 îles, tirage des raretés, récolte validée (distance, cooldown).
+	Phase 3 : à implémenter. Pour l'instant ce module ne fait
+	que signaler qu'il est chargé.
+]]
+
+local HarvestService = {}
+
+function HarvestService.Init(_services) end
+
+function HarvestService.Start()
+	print("[Serveur] HarvestService chargé (implémentation en phase 3)")
+end
+
+return HarvestService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX14"><Properties><string name="Name">MarketService</string><ProtectedString name="Source"><![CDATA[--[[
+	MarketService
+	----------------------------------------------------------------
+	PNJ marchands, prix fluctuants toutes les quelques minutes, vente validée (distance, stock, cooldown).
+	Phase 3 : à implémenter. Pour l'instant ce module ne fait
+	que signaler qu'il est chargé.
+]]
+
+local MarketService = {}
+
+function MarketService.Init(_services) end
+
+function MarketService.Start()
+	print("[Serveur] MarketService chargé (implémentation en phase 3)")
+end
+
+return MarketService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX15"><Properties><string name="Name">MonetizationService</string><ProtectedString name="Source"><![CDATA[--[[
+	MonetizationService
+	----------------------------------------------------------------
+	Game passes et developer products (ProcessReceipt fiable, sans double attribution).
+	Phase 7 : à implémenter. Pour l'instant ce module ne fait
+	que signaler qu'il est chargé.
+]]
+
+local MonetizationService = {}
+
+function MonetizationService.Init(_services) end
+
+function MonetizationService.Start()
+	print("[Serveur] MonetizationService chargé (implémentation en phase 7)")
+end
+
+return MonetizationService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX16"><Properties><string name="Name">NotificationService</string><ProtectedString name="Source"><![CDATA[--[[
+	NotificationService
+	----------------------------------------------------------------
+	Envoie des messages courts à afficher à l'écran du joueur.
+	Utilisé par tous les autres services : services.NotificationService.Send(...)
+
+	Phase 0 : répond aussi à « ClientReady » par un message de bienvenue,
+	ce qui permet de vérifier que les RemoteEvents fonctionnent dans
+	les deux sens.
+]]
+
+local Lib = script.Parent.Parent:WaitForChild("Lib")
+local Network = require(Lib:WaitForChild("Network"))
+
+local NotificationService = {}
+
+-- kind : "info" | "succes" | "erreur" (change la couleur côté client)
+function NotificationService.Send(player: Player, message: string, kind: string?)
+	Network.Fire(player, "Notify", message, kind or "info")
+end
+
+function NotificationService.Init(_services)
+	-- Le client signale qu'il est prêt : on lui souhaite la bienvenue.
+	-- Cooldown long : ce message n'a besoin d'arriver qu'une fois.
+	Network.On("ClientReady", function(player)
+		NotificationService.Send(player, "Bienvenue au Marché des Brumes, " .. player.DisplayName .. " !", "succes")
+	end, { Cooldown = 10 })
+end
+
+function NotificationService.Start()
+	print("[Serveur] NotificationService prêt")
+end
+
+return NotificationService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">PlotService</string><ProtectedString name="Source"><![CDATA[--[[
+	PlotService
+	----------------------------------------------------------------
+	Génère les 12 îles-parcelles et en attribue une à chaque joueur à son arrivée ; la libère à son départ.
+	Phase 1 : à implémenter. Pour l'instant ce module ne fait
+	que signaler qu'il est chargé.
+]]
+
+local PlotService = {}
+
+function PlotService.Init(_services) end
+
+function PlotService.Start()
+	print("[Serveur] PlotService chargé (implémentation en phase 1)")
+end
+
+return PlotService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">TheftService</string><ProtectedString name="Source"><![CDATA[--[[
+	TheftService
+	----------------------------------------------------------------
+	Vol de potions sur les étagères non protégées, porteur ralenti et visible, interception.
+	Phase 5 : à implémenter. Pour l'instant ce module ne fait
+	que signaler qu'il est chargé.
+]]
+
+local TheftService = {}
+
+function TheftService.Init(_services) end
+
+function TheftService.Start()
+	print("[Serveur] TheftService chargé (implémentation en phase 5)")
+end
+
+return TheftService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX19"><Properties><string name="Name">UpgradeService</string><ProtectedString name="Source"><![CDATA[--[[
+	UpgradeService
+	----------------------------------------------------------------
+	Achat des améliorations de la planque (chaudrons, coffre, défenses, décoration).
+	Phase 4 : à implémenter. Pour l'instant ce module ne fait
+	que signaler qu'il est chargé.
+]]
+
+local UpgradeService = {}
+
+function UpgradeService.Init(_services) end
+
+function UpgradeService.Start()
+	print("[Serveur] UpgradeService chargé (implémentation en phase 4)")
+end
+
+return UpgradeService
+]]></ProtectedString></Properties></Item></Item></Item></roblox>
