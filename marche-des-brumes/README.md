@@ -16,6 +16,8 @@ n'importe quoi depuis son client, donc **le serveur vérifie tout** (distance, c
 ReplicatedStorage
 └─ Shared                ← lu par le serveur ET les clients
    ├─ Config             ← toutes les valeurs d'équilibrage (prix, temps, raretés…)
+   ├─ Strings            ← tous les textes du jeu, en français et en anglais
+   ├─ Locale             ← choisit la langue du joueur et traduit les textes
    └─ Remotes            ← liste des RemoteEvents ; le serveur les crée au démarrage
 ServerScriptService
 └─ Server                ← invisible pour les joueurs (donc sûr)
@@ -54,5 +56,6 @@ tes changements seraient écrasés à la prochaine importation.
 
 ## Pour les développeurs
 
-- Régénérer les `.rbxmx` : `node marche-des-brumes/tools/build.mjs`
+- Régénérer les `.rbxmx` : `node tools/build.mjs`
+- Vérifier que tous les textes existent en FR et EN : `node tools/check-strings.mjs`
 - Compatible [Rojo](https://rojo.space) via `default.project.json` (`rojo serve`).

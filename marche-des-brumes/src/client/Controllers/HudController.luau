@@ -16,7 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared:WaitForChild("Config"))
+local Locale = require(Shared:WaitForChild("Locale"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local NOTIFY_COLORS = {
@@ -25,6 +25,8 @@ local NOTIFY_COLORS = {
 	erreur = Color3.fromRGB(140, 50, 40),
 }
 local NOTIFY_DURATION = 4 -- secondes d'affichage d'une notification
+
+local lang = Locale.ForPlayer() -- "fr" ou "en"
 
 local HudController = {}
 
@@ -61,7 +63,13 @@ local function makeLabel(parent: Instance, name: string): TextLabel
 	return label
 end
 
-local function showNotification(message: string, kind: string?)
+-- Le serveur envoie une clé de texte + des paramètres ; on traduit ici
+local function showNotification(key: string, params: { [string]: any }?, kind: string?)
+	if typeof(key) ~= "string" then
+		return
+	end
+	local message = Locale.T(lang, key, typeof(params) == "table" and params or nil)
+
 	notifyToken += 1
 	local myToken = notifyToken
 
@@ -92,7 +100,7 @@ function HudController.Init(_controllers)
 	currencyLabel.AnchorPoint = Vector2.new(0.5, 0)
 	currencyLabel.Position = UDim2.fromScale(0.5, 0.02)
 	currencyLabel.Size = UDim2.fromScale(0.35, 0.07)
-	currencyLabel.Text = "— " .. Config.Currency.Name
+	currencyLabel.Text = "— " .. Locale.T(lang, "Currency.Name")
 
 	-- Zone de notification (cachée par défaut)
 	notifyLabel = makeLabel(screenGui, "Notification")
@@ -108,7 +116,7 @@ function HudController.Start()
 	-- Les vraies données arriveront en phase 2 ; on affiche déjà la monnaie si elle est envoyée
 	Remotes.Get("DataUpdated").OnClientEvent:Connect(function(data)
 		if typeof(data) == "table" and typeof(data.Coins) == "number" then
-			currencyLabel.Text = string.format("%d %s", math.floor(data.Coins), Config.Currency.Name)
+			currencyLabel.Text = string.format("%d %s", math.floor(data.Coins), Locale.T(lang, "Currency.Name"))
 		end
 	end)
 end

@@ -55,6 +55,8 @@ Remotes.Names = {
 
 	-- Monétisation (phase 7)
 	"RequestPurchase", -- C->S : ouvrir l'invite d'achat d'un produit
+	"RequestOpenChest", -- C->S : ouvrir un coffre mystère (payé en Écus)
+	"ChestOpened", -- S->C : récompense obtenue
 }
 
 -- Ensemble pour vérifier rapidement qu'un nom existe (évite les fautes de frappe)

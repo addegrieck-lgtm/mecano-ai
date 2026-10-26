@@ -11,6 +11,9 @@
 
 	Les valeurs ci-dessous sont un premier jet ; elles seront
 	ajustées en phase 9 (équilibrage).
+
+	Les NOMS affichés (potions, ingrédients...) ne sont pas ici mais
+	dans Strings.luau (français + anglais), avec l'id comme clé.
 ]]
 
 local Config = {}
@@ -30,7 +33,6 @@ Config.Server = {
 -- Monnaie
 ----------------------------------------------------------------
 Config.Currency = {
-	Name = "Écus", -- nom affiché (provisoire)
 	StartingAmount = 100,
 	MaxAmount = 1e12, -- plafond de sécurité contre les valeurs absurdes
 }
@@ -43,20 +45,20 @@ Config.Currency = {
 Config.RarityOrder = { "Commun", "Rare", "Epique", "Legendaire", "Mythique" }
 
 Config.Rarities = {
-	Commun = { DisplayName = "Commun", Color = Color3.fromRGB(200, 200, 200), Weight = 700, ValueMultiplier = 1 },
-	Rare = { DisplayName = "Rare", Color = Color3.fromRGB(80, 160, 255), Weight = 220, ValueMultiplier = 2.5 },
-	Epique = { DisplayName = "Épique", Color = Color3.fromRGB(170, 90, 255), Weight = 65, ValueMultiplier = 6 },
-	Legendaire = { DisplayName = "Légendaire", Color = Color3.fromRGB(255, 170, 40), Weight = 13, ValueMultiplier = 15 },
-	Mythique = { DisplayName = "Mythique", Color = Color3.fromRGB(255, 70, 110), Weight = 2, ValueMultiplier = 40 },
+	Commun = { Color = Color3.fromRGB(200, 200, 200), Weight = 700, ValueMultiplier = 1 },
+	Rare = { Color = Color3.fromRGB(80, 160, 255), Weight = 220, ValueMultiplier = 2.5 },
+	Epique = { Color = Color3.fromRGB(170, 90, 255), Weight = 65, ValueMultiplier = 6 },
+	Legendaire = { Color = Color3.fromRGB(255, 170, 40), Weight = 13, ValueMultiplier = 15 },
+	Mythique = { Color = Color3.fromRGB(255, 70, 110), Weight = 2, ValueMultiplier = 40 },
 }
 
 ----------------------------------------------------------------
 -- Îles de ressources
 ----------------------------------------------------------------
 Config.ResourceIslands = {
-	BoisDesMurmures = { DisplayName = "Bois des Murmures" },
-	FalaisesDuVent = { DisplayName = "Falaises du Vent" },
-	GrottesDeGivre = { DisplayName = "Grottes de Givre" },
+	BoisDesMurmures = {},
+	FalaisesDuVent = {},
+	GrottesDeGivre = {},
 }
 
 ----------------------------------------------------------------
@@ -65,17 +67,17 @@ Config.ResourceIslands = {
 -- BaseValue : valeur indicative (sert au calcul des prix de potions)
 ----------------------------------------------------------------
 Config.Ingredients = {
-	ChampignonLueur = { DisplayName = "Champignon-lueur", Rarity = "Commun", Island = "BoisDesMurmures", BaseValue = 2 },
-	MousseAmbree = { DisplayName = "Mousse ambrée", Rarity = "Rare", Island = "BoisDesMurmures", BaseValue = 6 },
-	FeuilleEternelle = { DisplayName = "Feuille éternelle", Rarity = "Epique", Island = "BoisDesMurmures", BaseValue = 18 },
+	ChampignonLueur = { Rarity = "Commun", Island = "BoisDesMurmures", BaseValue = 2 },
+	MousseAmbree = { Rarity = "Rare", Island = "BoisDesMurmures", BaseValue = 6 },
+	FeuilleEternelle = { Rarity = "Epique", Island = "BoisDesMurmures", BaseValue = 18 },
 
-	PlumeGrise = { DisplayName = "Plume grise", Rarity = "Commun", Island = "FalaisesDuVent", BaseValue = 2 },
-	PlumeLune = { DisplayName = "Plume de corbeau-lune", Rarity = "Rare", Island = "FalaisesDuVent", BaseValue = 7 },
-	PlumePhenix = { DisplayName = "Plume de phénix", Rarity = "Legendaire", Island = "FalaisesDuVent", BaseValue = 60 },
+	PlumeGrise = { Rarity = "Commun", Island = "FalaisesDuVent", BaseValue = 2 },
+	PlumeLune = { Rarity = "Rare", Island = "FalaisesDuVent", BaseValue = 7 },
+	PlumePhenix = { Rarity = "Legendaire", Island = "FalaisesDuVent", BaseValue = 60 },
 
-	CristalBrume = { DisplayName = "Cristal de brume", Rarity = "Commun", Island = "GrottesDeGivre", BaseValue = 3 },
-	CristalGivre = { DisplayName = "Cristal de givre", Rarity = "Epique", Island = "GrottesDeGivre", BaseValue = 20 },
-	EclatEtoile = { DisplayName = "Éclat d'étoile", Rarity = "Mythique", Island = "GrottesDeGivre", BaseValue = 200 },
+	CristalBrume = { Rarity = "Commun", Island = "GrottesDeGivre", BaseValue = 3 },
+	CristalGivre = { Rarity = "Epique", Island = "GrottesDeGivre", BaseValue = 20 },
+	EclatEtoile = { Rarity = "Mythique", Island = "GrottesDeGivre", BaseValue = 200 },
 }
 
 ----------------------------------------------------------------
@@ -95,40 +97,30 @@ Config.Harvest = {
 ----------------------------------------------------------------
 Config.Potions = {
 	PotionLueur = {
-		DisplayName = "Potion de Lueur",
-		Description = "Fait briller doucement celui qui la tient.",
 		Rarity = "Commun",
 		Ingredients = { ChampignonLueur = 3 },
 		CraftTime = 15,
 		BasePrice = 12,
 	},
 	PhiltrePlume = {
-		DisplayName = "Philtre de Plume",
-		Description = "Rend léger comme une plume pendant quelques instants.",
 		Rarity = "Rare",
 		Ingredients = { PlumeGrise = 3, PlumeLune = 1 },
 		CraftTime = 30,
 		BasePrice = 40,
 	},
 	EssenceGivre = {
-		DisplayName = "Essence de Givre",
-		Description = "Couvre les objets d'un fin givre étincelant.",
 		Rarity = "Epique",
 		Ingredients = { CristalBrume = 4, CristalGivre = 1 },
 		CraftTime = 60,
 		BasePrice = 120,
 	},
 	ElixirAurore = {
-		DisplayName = "Élixir d'Aurore",
-		Description = "Fait danser des aurores colorées dans le ciel.",
 		Rarity = "Legendaire",
 		Ingredients = { FeuilleEternelle = 2, PlumePhenix = 1, MousseAmbree = 3 },
 		CraftTime = 180,
 		BasePrice = 600,
 	},
 	ElixirEtoiles = {
-		DisplayName = "Élixir des Étoiles",
-		Description = "Une constellation miniature tourne autour de la fiole.",
 		Rarity = "Mythique",
 		Ingredients = { EclatEtoile = 1, CristalGivre = 2, PlumeLune = 2 },
 		CraftTime = 420,
@@ -148,15 +140,12 @@ Config.Market = {
 	SellCooldown = 0.5,
 	Merchants = {
 		Herboriste = {
-			DisplayName = "Mère Sauge, l'herboriste",
 			PriceMultipliers = { Commun = 1.15, Rare = 1.05, Epique = 0.9, Legendaire = 0.85, Mythique = 0.8 },
 		},
 		Alchimiste = {
-			DisplayName = "Maître Corvin, l'alchimiste",
 			PriceMultipliers = { Commun = 0.9, Rare = 1.1, Epique = 1.15, Legendaire = 1, Mythique = 0.95 },
 		},
 		Collectionneuse = {
-			DisplayName = "Dame Opale, la collectionneuse",
 			PriceMultipliers = { Commun = 0.7, Rare = 0.85, Epique = 1, Legendaire = 1.2, Mythique = 1.3 },
 		},
 	},
@@ -247,15 +236,46 @@ Config.Data = {
 -- Monétisation (IDs à remplir : 0 = pas encore créé)
 ----------------------------------------------------------------
 Config.GamePasses = {
-	BigChest = { Id = 0, DisplayName = "Coffre agrandi" },
-	AutoSeller = { Id = 0, DisplayName = "Vendeur automatique" },
-	FastCraft = { Id = 0, DisplayName = "Fabrication x2" },
-	PremiumFaction = { Id = 0, DisplayName = "Faction premium" },
+	BigChest = { Id = 0 },
+	AutoSeller = { Id = 0 },
+	FastCraft = { Id = 0 },
+	PremiumFaction = { Id = 0 },
 }
 
 Config.DevProducts = {
-	Boost15Min = { Id = 0, DisplayName = "Boost de vente (15 min)", DurationSeconds = 900, SellMultiplier = 1.5 },
-	RareIngredient = { Id = 0, DisplayName = "Ingrédient rare", Ingredient = "PlumeLune", Amount = 3 },
+	Boost15Min = { Id = 0, DurationSeconds = 900, SellMultiplier = 1.5 },
+	RareIngredient = { Id = 0, Ingredient = "PlumeLune", Amount = 3 },
+}
+
+----------------------------------------------------------------
+-- Coffres mystères (objets aléatoires), achetés en Écus gagnés en jeu
+-- Politique Roblox : les probabilités sont TOUJOURS affichées avant
+-- l'achat (calculées à partir des poids ci-dessous). Si un jour les
+-- Écus deviennent achetables en Robux, il faudra en plus masquer les
+-- coffres là où PolicyService:GetPolicyInfoForPlayerAsync() renvoie
+-- ArePaidRandomItemsRestricted = true.
+-- Rewards : { Ingredient = id, Amount = quantité, Weight = poids }
+----------------------------------------------------------------
+Config.MysteryChests = {
+	CoffreBrumes = {
+		Cost = 300,
+		Rewards = {
+			{ Ingredient = "MousseAmbree", Amount = 3, Weight = 50 },
+			{ Ingredient = "PlumeLune", Amount = 3, Weight = 35 },
+			{ Ingredient = "CristalGivre", Amount = 1, Weight = 12 },
+			{ Ingredient = "PlumePhenix", Amount = 1, Weight = 3 },
+		},
+	},
+	CoffreAurore = {
+		Cost = 2500,
+		Rewards = {
+			{ Ingredient = "CristalGivre", Amount = 3, Weight = 50 },
+			{ Ingredient = "FeuilleEternelle", Amount = 3, Weight = 35 },
+			{ Ingredient = "PlumePhenix", Amount = 2, Weight = 13 },
+			{ Ingredient = "EclatEtoile", Amount = 1, Weight = 2 },
+		},
+	},
+	OpenCooldown = 2, -- secondes entre deux ouvertures
 }
 
 ----------------------------------------------------------------

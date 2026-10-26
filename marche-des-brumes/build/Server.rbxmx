@@ -1,4 +1,4 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="Folder" referent="RBX3"><Properties><string name="Name">Server</string></Properties><Item class="Folder" referent="RBX4"><Properties><string name="Name">Lib</string></Properties><Item class="ModuleScript" referent="RBX5"><Properties><string name="Name">Network</string><ProtectedString name="Source"><![CDATA[--[[
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="Folder" referent="RBX5"><Properties><string name="Name">Server</string></Properties><Item class="Folder" referent="RBX6"><Properties><string name="Name">Lib</string></Properties><Item class="ModuleScript" referent="RBX7"><Properties><string name="Name">Network</string><ProtectedString name="Source"><![CDATA[--[[
 	Network (ModuleScript serveur)
 	----------------------------------------------------------------
 	Point d'entrée UNIQUE pour écouter les RemoteEvents côté serveur.
@@ -67,7 +67,7 @@ function Network.FireAll(name: string, ...: any)
 end
 
 return Network
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX6"><Properties><string name="Name">Validate</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX8"><Properties><string name="Name">Validate</string><ProtectedString name="Source"><![CDATA[--[[
 	Validate (ModuleScript serveur)
 	----------------------------------------------------------------
 	Petites fonctions pour vérifier ce que le client envoie.
@@ -121,7 +121,7 @@ function Validate.IsNear(player: Player, position: Vector3, maxDistance: number)
 end
 
 return Validate
-]]></ProtectedString></Properties></Item></Item><Item class="Script" referent="RBX7"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item></Item><Item class="Script" referent="RBX9"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[--[[
 	Main (Script serveur) — point de départ de TOUT le serveur
 	----------------------------------------------------------------
 	1. Crée les RemoteEvents (Remotes.Init)
@@ -185,7 +185,7 @@ for _, name in SERVICE_ORDER do
 end
 
 print("[Serveur] Marché des Brumes démarré (" .. #SERVICE_ORDER .. " services)")
-]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX8"><Properties><string name="Name">Services</string></Properties><Item class="ModuleScript" referent="RBX9"><Properties><string name="Name">CraftService</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX10"><Properties><string name="Name">Services</string></Properties><Item class="ModuleScript" referent="RBX11"><Properties><string name="Name">CraftService</string><ProtectedString name="Source"><![CDATA[--[[
 	CraftService
 	----------------------------------------------------------------
 	Chaudrons, recettes, temps de fabrication calculés côté serveur.
@@ -202,7 +202,7 @@ function CraftService.Start()
 end
 
 return CraftService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX10"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX12"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[--[[
 	DataService
 	----------------------------------------------------------------
 	Chargement / sauvegarde des données joueur (DataStore, UpdateAsync, retries, autosave, BindToClose, verrou de session anti-duplication).
@@ -219,7 +219,7 @@ function DataService.Start()
 end
 
 return DataService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX11"><Properties><string name="Name">FactionService</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX13"><Properties><string name="Name">FactionService</string><ProtectedString name="Source"><![CDATA[--[[
 	FactionService
 	----------------------------------------------------------------
 	Factions inter-serveurs : création, invitations, rangs, banque, bonus, classement.
@@ -236,7 +236,7 @@ function FactionService.Start()
 end
 
 return FactionService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX12"><Properties><string name="Name">GuardService</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX14"><Properties><string name="Name">GuardService</string><ProtectedString name="Source"><![CDATA[--[[
 	GuardService
 	----------------------------------------------------------------
 	Descentes aléatoires de la garde royale sur le marché.
@@ -253,7 +253,7 @@ function GuardService.Start()
 end
 
 return GuardService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX13"><Properties><string name="Name">HarvestService</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX15"><Properties><string name="Name">HarvestService</string><ProtectedString name="Source"><![CDATA[--[[
 	HarvestService
 	----------------------------------------------------------------
 	Nœuds de ressources sur les 3 îles, tirage des raretés, récolte validée (distance, cooldown).
@@ -270,7 +270,7 @@ function HarvestService.Start()
 end
 
 return HarvestService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX14"><Properties><string name="Name">MarketService</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX16"><Properties><string name="Name">MarketService</string><ProtectedString name="Source"><![CDATA[--[[
 	MarketService
 	----------------------------------------------------------------
 	PNJ marchands, prix fluctuants toutes les quelques minutes, vente validée (distance, stock, cooldown).
@@ -287,7 +287,7 @@ function MarketService.Start()
 end
 
 return MarketService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX15"><Properties><string name="Name">MonetizationService</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">MonetizationService</string><ProtectedString name="Source"><![CDATA[--[[
 	MonetizationService
 	----------------------------------------------------------------
 	Game passes et developer products (ProcessReceipt fiable, sans double attribution).
@@ -304,7 +304,7 @@ function MonetizationService.Start()
 end
 
 return MonetizationService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX16"><Properties><string name="Name">NotificationService</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">NotificationService</string><ProtectedString name="Source"><![CDATA[--[[
 	NotificationService
 	----------------------------------------------------------------
 	Envoie des messages courts à afficher à l'écran du joueur.
@@ -320,16 +320,18 @@ local Network = require(Lib:WaitForChild("Network"))
 
 local NotificationService = {}
 
+-- key : clé de texte de Strings.luau (traduite par le client dans sa langue)
+-- params : valeurs à insérer dans le texte, ex. { name = "Bob" }
 -- kind : "info" | "succes" | "erreur" (change la couleur côté client)
-function NotificationService.Send(player: Player, message: string, kind: string?)
-	Network.Fire(player, "Notify", message, kind or "info")
+function NotificationService.Send(player: Player, key: string, params: { [string]: any }?, kind: string?)
+	Network.Fire(player, "Notify", key, params or {}, kind or "info")
 end
 
 function NotificationService.Init(_services)
 	-- Le client signale qu'il est prêt : on lui souhaite la bienvenue.
 	-- Cooldown long : ce message n'a besoin d'arriver qu'une fois.
 	Network.On("ClientReady", function(player)
-		NotificationService.Send(player, "Bienvenue au Marché des Brumes, " .. player.DisplayName .. " !", "succes")
+		NotificationService.Send(player, "Notify.Welcome", { name = player.DisplayName }, "succes")
 	end, { Cooldown = 10 })
 end
 
@@ -338,7 +340,7 @@ function NotificationService.Start()
 end
 
 return NotificationService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">PlotService</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX19"><Properties><string name="Name">PlotService</string><ProtectedString name="Source"><![CDATA[--[[
 	PlotService
 	----------------------------------------------------------------
 	Génère les 12 îles-parcelles et en attribue une à chaque joueur à son arrivée ; la libère à son départ.
@@ -355,7 +357,7 @@ function PlotService.Start()
 end
 
 return PlotService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">TheftService</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX20"><Properties><string name="Name">TheftService</string><ProtectedString name="Source"><![CDATA[--[[
 	TheftService
 	----------------------------------------------------------------
 	Vol de potions sur les étagères non protégées, porteur ralenti et visible, interception.
@@ -372,7 +374,7 @@ function TheftService.Start()
 end
 
 return TheftService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX19"><Properties><string name="Name">UpgradeService</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX21"><Properties><string name="Name">UpgradeService</string><ProtectedString name="Source"><![CDATA[--[[
 	UpgradeService
 	----------------------------------------------------------------
 	Achat des améliorations de la planque (chaudrons, coffre, défenses, décoration).
