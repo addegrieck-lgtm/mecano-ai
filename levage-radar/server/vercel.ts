@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { ApiRequest, ApiResponse, Env, Query } from "./core";
-import { getQuery } from "./db";
+import type { ApiRequest, ApiResponse, Env, Query } from "./core.js";
+import { getQuery } from "./db.js";
 
 type Handler = (req: ApiRequest, env: Env, q: Query | null) => Promise<ApiResponse>;
 

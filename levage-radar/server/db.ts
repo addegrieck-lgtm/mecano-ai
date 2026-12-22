@@ -1,4 +1,4 @@
-import type { Query } from "./core";
+import type { Query } from "./core.js";
 
 let cached: Promise<Query | null> | null = null;
 

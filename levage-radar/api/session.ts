@@ -1,4 +1,4 @@
-import { handleSession } from "../server/core";
-import { nodeHandler } from "../server/vercel";
+import { handleSession } from "../server/core.js";
+import { nodeHandler } from "../server/vercel.js";
 
 export default nodeHandler(handleSession);

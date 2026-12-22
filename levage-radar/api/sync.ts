@@ -1,5 +1,5 @@
-import { handleSync } from "../server/core";
-import { nodeHandler } from "../server/vercel";
+import { handleSync } from "../server/core.js";
+import { nodeHandler } from "../server/vercel.js";
 
 export const config = { maxDuration: 30 };
 export default nodeHandler(handleSync);
