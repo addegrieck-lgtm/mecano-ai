@@ -93,7 +93,7 @@ export function Layout({ onLock }: { onLock: () => void }) {
   return (
     <div className="flex h-dvh overflow-hidden">
       {/* Menu latéral : permanent sur ordinateur, repliable sur tablette */}
-      <aside className={cx("hidden md:flex flex-col shrink-0 border-r border-line-soft bg-bg transition-[width] duration-200", collapsed ? "w-[72px]" : "w-64")}>
+      <aside className={cx("hidden lg:flex flex-col shrink-0 border-r border-line-soft bg-bg transition-[width] duration-200", collapsed ? "w-[72px]" : "w-64")}>
         <div className={cx("flex items-center h-16 shrink-0", collapsed ? "justify-center" : "px-5")}>
           <Brand collapsed={collapsed} />
         </div>
@@ -108,7 +108,7 @@ export function Layout({ onLock }: { onLock: () => void }) {
 
       {/* Menu repliable (téléphone) */}
       {drawer && (
-        <div className="md:hidden fixed inset-0 z-50">
+        <div className="lg:hidden fixed inset-0 z-50">
           <div className="absolute inset-0 bg-black/60 animate-in" onClick={() => setDrawer(false)} />
           <aside className="absolute inset-y-0 left-0 w-[82%] max-w-80 bg-bg border-r border-line flex flex-col animate-in safe-top">
             <div className="flex items-center justify-between h-16 px-4 shrink-0">
@@ -129,32 +129,32 @@ export function Layout({ onLock }: { onLock: () => void }) {
 
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="shrink-0 h-14 md:h-16 flex items-center gap-2 px-3 md:px-6 border-b border-line-soft bg-bg/95 backdrop-blur safe-top box-content">
-          <IconButton icon={MenuIcon} label="Ouvrir le menu" className="md:hidden" onClick={() => setDrawer(true)} />
-          <div className="md:hidden">
+          <IconButton icon={MenuIcon} label="Ouvrir le menu" className="lg:hidden" onClick={() => setDrawer(true)} />
+          <div className="lg:hidden">
             <Brand collapsed />
           </div>
           <button
             onClick={() => setSearch(true)}
-            className="ml-auto md:ml-0 flex items-center gap-2.5 h-10 md:w-80 lg:w-96 px-3 rounded-[var(--radius-ctl)] bg-bg-2 border border-line text-sm text-fg-3 hover:border-fg-3/60 transition-colors"
+            className="ml-auto lg:ml-0 flex items-center gap-2.5 h-10 md:w-80 lg:w-96 px-3 rounded-[var(--radius-ctl)] bg-bg-2 border border-line text-sm text-fg-3 hover:border-fg-3/60 transition-colors"
             aria-label="Recherche globale"
           >
             <Search className="size-4 text-fg-2" />
-            <span className="hidden md:inline">Rechercher entreprise, équipement, n° de série…</span>
-            <kbd className="hidden lg:inline ml-auto text-[11px] text-fg-3 border border-line rounded px-1.5 py-0.5">Ctrl K</kbd>
+            <span className="hidden md:inline truncate">Rechercher entreprise, équipement, n° de série…</span>
+            <kbd className="hidden lg:inline shrink-0 whitespace-nowrap ml-auto text-[11px] text-fg-3 border border-line rounded px-1.5 py-0.5">Ctrl K</kbd>
           </button>
-          <div className="md:ml-auto flex items-center gap-1">
+          <div className="lg:ml-auto flex items-center gap-1">
             <StatusIndicator />
           </div>
         </header>
 
         <main className="flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[1400px] px-4 md:px-8 py-5 md:py-8 pb-28 md:pb-12">
+          <div className="mx-auto w-full max-w-[1400px] px-4 md:px-8 py-5 md:py-8 pb-28 lg:pb-12">
             <Outlet />
           </div>
         </main>
 
         {/* Barre d'accès rapide (téléphone) */}
-        <nav className="md:hidden shrink-0 border-t border-line-soft bg-bg/95 backdrop-blur safe-bottom" aria-label="Accès rapide">
+        <nav className="lg:hidden shrink-0 border-t border-line-soft bg-bg/95 backdrop-blur safe-bottom" aria-label="Accès rapide">
           <ul className="grid grid-cols-5">
             {MOBILE_TABS.map((t) => (
               <li key={t.to}>

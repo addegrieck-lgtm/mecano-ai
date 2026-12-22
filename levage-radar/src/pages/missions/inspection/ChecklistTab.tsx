@@ -78,7 +78,7 @@ export function ChecklistTab({ inspection, equipment }: { inspection: Inspection
             </p>
             <p className="text-xs text-fg-3 mt-0.5">{inspection.templateName}</p>
           </div>
-          <span className="text-2xl font-semibold tabular">{p.pct} %</span>
+          <span className="text-2xl font-semibold tabular">{p.pct}&nbsp;%</span>
         </div>
         <ProgressBar value={p.pct} />
         <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs">
@@ -121,13 +121,13 @@ export function ChecklistTab({ inspection, equipment }: { inspection: Inspection
                       <div className="flex flex-col lg:flex-row lg:items-center gap-3">
                         <button className="flex-1 min-w-0 text-left" onClick={() => setDetail(detail === pt.id ? null : pt.id)}>
                           <span className="block text-sm">{pt.label}</span>
-                          {(r?.comment || r?.measure || nObs || nPh) && (
+                          {!!(r?.comment || r?.measure || nObs || nPh) && (
                             <span className="block text-xs text-fg-3 mt-0.5 truncate">
                               {[r?.measure && `Mesure : ${r.measure}`, r?.comment, nObs && `${nObs} observation(s)`, nPh && `${nPh} photo(s)`].filter(Boolean).join(" · ")}
                             </span>
                           )}
                         </button>
-                        <div className="grid grid-cols-4 gap-1.5 lg:w-[360px] shrink-0" role="radiogroup" aria-label={`État : ${pt.label}`}>
+                        <div className="grid grid-cols-4 gap-1.5 lg:w-[340px] shrink-0" role="radiogroup" aria-label={`État : ${pt.label}`}>
                           {STATE_UI.map((u) => {
                             const on = r?.state === u.state;
                             return (
@@ -139,7 +139,7 @@ export function ChecklistTab({ inspection, equipment }: { inspection: Inspection
                                   void setPoint(inspection, pt.id, { state: u.state });
                                   if (u.state === "anomalie") setDetail(pt.id);
                                 }}
-                                className={cx("flex flex-col sm:flex-row items-center justify-center gap-1 h-12 rounded-lg border text-[11px] sm:text-xs font-semibold transition-colors", on ? u.active : "border-line text-fg-2 hover:border-fg-3 hover:text-fg")}
+                                className={cx("flex flex-col items-center justify-center gap-0.5 h-12 rounded-lg border text-[11px] font-semibold whitespace-nowrap transition-colors", on ? u.active : "border-line text-fg-2 hover:border-fg-3 hover:text-fg")}
                               >
                                 <u.icon className="size-4" />
                                 {u.label}

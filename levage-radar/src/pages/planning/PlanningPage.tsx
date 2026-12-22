@@ -206,11 +206,20 @@ export default function PlanningPage() {
               const inMonth = parseIsoDate(d).getMonth() === parseIsoDate(date).getMonth();
               const list = data.appts.filter((a) => a.date === d && a.status !== "a_planifier").sort((a, b) => (a.start ?? "").localeCompare(b.start ?? ""));
               return (
-                <div key={d} onDragOver={(e) => e.preventDefault()} onDrop={(e) => onDrop(e, d)} className={cx("min-h-24 md:min-h-28 border-b border-r border-line-soft p-1.5", !inMonth && "bg-bg-2/60")}>
+                <div key={d} onDragOver={(e) => e.preventDefault()} onDrop={(e) => onDrop(e, d)} className={cx("min-h-16 md:min-h-28 border-b border-r border-line-soft p-1.5", !inMonth && "bg-bg-2/60")}>
                   <button onClick={() => setParams({ vue: "jour", date: d })} className={cx("text-xs tabular mb-1", d === isoDate() ? "text-accent font-bold" : inMonth ? "text-fg-2" : "text-fg-3")}>
                     {parseIsoDate(d).getDate()}
                   </button>
-                  <div className="grid gap-1">
+                  {list.length > 0 && (
+                    // Mobile : pastilles (une par intervention) ; le détail s'ouvre dans la vue jour.
+                    <button onClick={() => setParams({ vue: "jour", date: d })} aria-label={`${list.length} intervention(s) le ${formatDate(d)}`} className="md:hidden flex flex-wrap gap-1 pt-0.5">
+                      {list.slice(0, 6).map((a) => (
+                        <span key={a.id} className={cx("size-2 rounded-full", allConflicts.has(a.id) ? "bg-warn" : "bg-accent")} />
+                      ))}
+                      {list.length > 6 && <span className="text-[10px] leading-none text-fg-3">+{list.length - 6}</span>}
+                    </button>
+                  )}
+                  <div className="hidden md:grid gap-1">
                     {list.slice(0, 3).map((a) => (
                       <Link
                         key={a.id}
@@ -311,8 +320,8 @@ function ListView({ appts, companies, from, conflicts }: { appts: Appointment[];
                       <span className="block text-[11px] text-fg-3">{endOf(a) ?? ""}</span>
                     </span>
                     <span className="flex-1 min-w-0">
-                      <span className="flex items-center gap-2 text-sm font-medium truncate">
-                        {companies.get(a.companyId ?? "")?.name ?? a.title ?? "Intervention"} {a.demo && <DemoBadge />}
+                      <span className="flex items-center gap-2 text-sm font-medium min-w-0">
+                        <span className="truncate">{companies.get(a.companyId ?? "")?.name ?? a.title ?? "Intervention"}</span> {a.demo && <DemoBadge />}
                         {conflicts.has(a.id) && <AlertTriangle className="size-3.5 text-warn shrink-0" aria-label="Conflit horaire" />}
                       </span>
                       <span className="block text-xs text-fg-3 truncate">

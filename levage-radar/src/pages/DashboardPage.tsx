@@ -131,7 +131,7 @@ export default function DashboardPage() {
                 {q ? "Aucune mission ne correspond au filtre." : "Créez votre première mission ou générez-la depuis une intervention du planning."}
               </EmptyState>
             ) : (
-              <MissionTable rows={rows} company={derived.company} inspByMission={derived.inspByMission} onOpen={(id) => nav(`/missions/${id}`)} />
+              <MissionTable compact rows={rows} company={derived.company} inspByMission={derived.inspByMission} onOpen={(id) => nav(`/missions/${id}`)} />
             )}
           </Card>
         </div>
@@ -181,8 +181,8 @@ function RecentList({ title, icon, items, empty }: { title: string; icon: typeof
             <li key={i.id}>
               <Link to={i.to} className="flex items-center gap-3 rounded-lg px-2.5 py-2 hover:bg-card">
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2 text-sm truncate">
-                    {i.title} {i.demo && <DemoBadge />}
+                  <span className="flex items-center gap-2 text-sm min-w-0">
+                    <span className="truncate">{i.title}</span> {i.demo && <DemoBadge />}
                   </span>
                   <span className="block text-xs text-fg-3 truncate">{i.sub}</span>
                 </span>

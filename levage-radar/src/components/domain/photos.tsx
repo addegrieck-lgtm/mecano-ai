@@ -61,7 +61,7 @@ export function PhotoInput({ link, kind = "constat", onAdded, compact }: { link:
     }
   };
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       <input ref={cam} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void handle(e.target.files)} />
       <input ref={file} type="file" accept="image/*" multiple className="hidden" onChange={(e) => void handle(e.target.files)} />
       <Button variant={compact ? "secondary" : "primary"} size={compact ? "sm" : "md"} icon={busy ? Loader2 : Camera} onClick={() => cam.current?.click()} disabled={busy}>

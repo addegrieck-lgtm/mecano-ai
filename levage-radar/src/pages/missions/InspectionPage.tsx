@@ -110,7 +110,7 @@ export default function InspectionPage() {
       <div className="flex items-center gap-3 mb-4">
         <ProgressBar value={p.pct} className="flex-1" label="Progression de la fiche" />
         <span className="text-xs tabular text-fg-2">
-          {p.done}/{p.total} · {p.pct} %
+          {p.done}/{p.total} · {p.pct}&nbsp;%
         </span>
       </div>
 

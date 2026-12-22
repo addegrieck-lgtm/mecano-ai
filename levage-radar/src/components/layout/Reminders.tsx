@@ -24,7 +24,12 @@ export function Reminders() {
       const alerts = computeAlerts(appts, missions, new Map(companies.map((c) => [c.id, c])), new Date(), prefs.reminderMinutes);
       const sent = new Set(await getSetting<string[]>("reminders.sent", []));
       const fresh = alerts.filter((a) => !sent.has(a.key) && a.kind !== "mission_non_finalisee");
-      for (const a of fresh) {
+      const system = prefs.notificationsEnabled && "Notification" in window && Notification.permission === "granted";
+      // Dans l'application : plusieurs alertes simultanées = une seule notification (pas de pile à l'écran).
+      if (!system && fresh.length > 1) {
+        fresh.forEach((a) => sent.add(a.key));
+        toast(`${fresh.length} nouvelles alertes : ${fresh.map((a) => a.title.toLowerCase()).filter((v, i, arr) => arr.indexOf(v) === i).join(", ")}`, "info", { label: "Voir", run: () => navRef.current("/") });
+      } else for (const a of fresh) {
         sent.add(a.key);
         if (prefs.notificationsEnabled && "Notification" in window && Notification.permission === "granted") {
           try {

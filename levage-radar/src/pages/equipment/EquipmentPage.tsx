@@ -40,7 +40,7 @@ export default function EquipmentPage() {
           </Link>
         }
         title={
-          <span className="flex items-center gap-3">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {eq.label} {eq.demo && <DemoBadge />}
           </span>
         }

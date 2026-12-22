@@ -131,16 +131,25 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
             document.body,
           )}
         {createPortal(
-          <div className="fixed z-[70] bottom-20 md:bottom-6 inset-x-0 flex flex-col items-center gap-2 pointer-events-none px-4" aria-live="polite">
+          <div className="fixed z-[70] bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-6 inset-x-0 flex flex-col items-center gap-2 pointer-events-none px-3" aria-live="polite">
             {toasts.map((t) => (
-              <div key={t.id} className="pointer-events-auto flex items-center gap-3 rounded-xl bg-card-2 border border-line px-4 py-3 shadow-xl text-sm animate-up max-w-md">
+              <div key={t.id} className="pointer-events-auto flex items-center gap-2.5 rounded-xl bg-card-2 border border-line pl-3.5 pr-1.5 py-2 shadow-xl text-[13px] md:text-sm animate-up w-full max-w-md">
                 {t.kind === "ok" ? <CheckCircle2 className="size-4 text-ok shrink-0" /> : t.kind === "error" ? <AlertTriangle className="size-4 text-danger shrink-0" /> : <Info className="size-4 text-info shrink-0" />}
-                <span>{t.text}</span>
+                <span className="flex-1 min-w-0 line-clamp-2">{t.text}</span>
                 {t.action && (
-                  <button className="ml-1 font-semibold text-accent hover:text-accent-strong" onClick={t.action.run}>
+                  <button
+                    className="shrink-0 px-2 py-1.5 font-semibold text-accent hover:text-accent-strong"
+                    onClick={() => {
+                      t.action?.run();
+                      setToasts((x) => x.filter((y) => y.id !== t.id));
+                    }}
+                  >
                     {t.action.label}
                   </button>
                 )}
+                <button className="shrink-0 grid place-items-center size-8 rounded-lg text-fg-3 hover:text-fg hover:bg-line/60" aria-label="Fermer la notification" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}>
+                  <X className="size-4" />
+                </button>
               </div>
             ))}
           </div>,

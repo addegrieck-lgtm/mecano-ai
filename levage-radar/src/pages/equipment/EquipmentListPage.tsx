@@ -65,8 +65,8 @@ export default function EquipmentListPage() {
               <li key={e.id}>
                 <Link to={`/equipements/${e.id}`} className="flex items-center gap-4 px-4 md:px-5 py-3.5 hover:bg-card/60">
                   <span className="flex-1 min-w-0">
-                    <span className="flex items-center gap-2 text-sm font-medium truncate">
-                      {e.label} {e.demo && <DemoBadge />}
+                    <span className="flex items-center gap-2 text-sm font-medium min-w-0">
+                      <span className="truncate">{e.label}</span> {e.demo && <DemoBadge />}
                     </span>
                     <span className="block text-xs text-fg-3 truncate">
                       {FAMILIES[e.family]} · {data?.companies.get(e.companyId ?? "")?.name ?? "sans client"}

@@ -54,8 +54,8 @@ export default function CompaniesPage() {
             <Link key={c.id} to={`/entreprises/${c.id}`} className="group rounded-xl border border-line-soft bg-card/70 p-4 hover:border-line hover:bg-card">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-semibold truncate flex items-center gap-2">
-                    {c.name} {c.demo && <DemoBadge />}
+                  <p className="font-semibold flex items-center gap-2 min-w-0">
+                    <span className="truncate">{c.name}</span> {c.demo && <DemoBadge />}
                   </p>
                   <p className="text-xs text-fg-3 mt-0.5 truncate">{c.address || "Adresse non renseignée"}</p>
                 </div>

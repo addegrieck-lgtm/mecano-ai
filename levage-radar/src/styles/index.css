@@ -46,6 +46,15 @@
 }
 
 @layer base {
+  /* Les éléments de grille peuvent rétrécir sous la largeur de leur contenu :
+     un texte long (tronqué ou non) ne fait jamais déborder la page. */
+  .grid > * {
+    min-width: 0;
+  }
+  /* Les icônes gardent leur taille dans les lignes serrées. */
+  svg.lucide {
+    flex-shrink: 0;
+  }
   html {
     background: var(--color-bg);
     color: var(--color-fg);

@@ -218,9 +218,9 @@ function Coefficients() {
         <Card padded={false}>
           <ul className="divide-y divide-line-soft">
             {list?.map((c) => (
-              <li key={c.id} className="flex items-center gap-3 px-4 md:px-5 py-3.5">
-                <span className="text-lg font-semibold tabular w-16">× {formatNumber(c.value)}</span>
-                <span className="flex-1 min-w-0">
+              <li key={c.id} className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 px-4 md:px-5 py-3.5">
+                <span className="text-lg font-semibold tabular w-16 shrink-0">× {formatNumber(c.value)}</span>
+                <span className="flex-1 min-w-[12rem]">
                   <span className="block text-sm font-medium">{c.label}</span>
                   <span className="block text-xs text-fg-3">
                     {TEST_KINDS[c.testKind]} · {c.family === "toutes" ? "toutes familles" : FAMILIES[c.family]}

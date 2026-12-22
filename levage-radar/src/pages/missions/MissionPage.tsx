@@ -195,12 +195,12 @@ export default function MissionPage() {
                           </span>
                           <span className="flex items-center gap-2 mt-2 md:hidden">
                             <ProgressBar value={p.pct} className="flex-1" />
-                            <span className="text-[11px] tabular text-fg-3">{p.pct} %</span>
+                            <span className="text-[11px] tabular text-fg-3">{p.pct}&nbsp;%</span>
                           </span>
                         </span>
                         <span className="hidden md:flex items-center gap-2 w-36">
                           <ProgressBar value={p.pct} />
-                          <span className="text-xs tabular text-fg-2 w-9 text-right">{p.pct} %</span>
+                          <span className="text-xs tabular text-fg-2 w-10 text-right whitespace-nowrap">{p.pct}&nbsp;%</span>
                         </span>
                         {p.anomalies > 0 && <Badge tone="danger">{p.anomalies} anomalie(s)</Badge>}
                         <span className="hidden sm:block">
