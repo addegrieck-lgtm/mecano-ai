@@ -1,7 +1,10 @@
+import { METHODS } from "@/modules/referential/model";
+import { NatureBadge } from "@/components/domain/badges";
+import { Badge } from "@/components/ui/surface";
 import { Check, X, Minus, CircleDot, MessageSquarePlus, Camera } from "lucide-react";
 import { db } from "@/db/db";
 import { update } from "@/db/repo";
-import type { Equipment, Inspection, PointResult, PointState } from "@/db/types";
+import type { ChecklistPoint, Equipment, Inspection, PointResult, PointState } from "@/db/types";
 import { AutoField } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { PhotoGallery } from "@/components/domain/photos";
@@ -49,11 +52,22 @@ export async function restorePoint(inspectionId: string, pointId: string, prev: 
 }
 
 /** Détail d'un point : mesure, référence, commentaire, observation et photos. */
-export function PointDetail({ inspection, equipment, pointId, help, onObservation }: { inspection: Inspection; equipment: Equipment; pointId: string; help?: string; onObservation: () => void }) {
+export function PointDetail({ inspection, equipment, pointId, help, point, onObservation }: { inspection: Inspection; equipment: Equipment; pointId: string; help?: string; point?: ChecklistPoint; onObservation: () => void }) {
   const r = inspection.results[pointId];
   return (
     <div className="grid gap-3 rounded-lg bg-bg-2 p-3">
       {help && <p className="text-xs text-fg-2">{help}</p>}
+      {point && (point.method || point.nature || point.anomalies?.length || point.uncertain) && (
+        <div className="grid gap-1.5 text-xs text-fg-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {point.method && <span>Méthode : {METHODS[point.method]}</span>}
+            {point.nature && <NatureBadge nature={point.nature} />}
+            {point.uncertain && <Badge tone="warn">Présence à confirmer selon la configuration</Badge>}
+          </div>
+          {point.reference && <span>Référence : {point.reference}</span>}
+          {!!point.anomalies?.length && <span className="text-fg-3">Anomalies possibles : {point.anomalies.join(" · ")}</span>}
+        </div>
+      )}
       <div className="grid sm:grid-cols-2 gap-3">
         <AutoField label="Mesure" optional value={r?.measure} onSave={async (v) => void (await setPoint(inspection.id, pointId, { measure: v }))} placeholder="Valeur relevée et unité" />
         <AutoField label="Référence" optional value={r?.reference} onSave={async (v) => void (await setPoint(inspection.id, pointId, { reference: v }))} placeholder="Notice, procédure, page…" />

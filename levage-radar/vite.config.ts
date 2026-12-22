@@ -11,10 +11,13 @@ function localApi(): Plugin {
   const mount = async (middlewares: Connect.Server) => {
     const { nodeHandler } = await import("./server/vercel");
     const core = await import("./server/core");
+    const docs = await import("./server/docs");
     const routes: Record<string, ReturnType<typeof nodeHandler>> = {
       "/api/unlock": nodeHandler(core.handleUnlock),
       "/api/session": nodeHandler(core.handleSession),
       "/api/sync": nodeHandler(core.handleSync),
+      "/api/docsearch": nodeHandler(docs.handleDocSearch),
+      "/api/docfetch": nodeHandler((r, e, q) => docs.handleDocFetch(r, e, q)),
       "/api/health": nodeHandler((_r, env, q) => core.handleHealth(env, q)),
     };
     middlewares.use((req, res, next) => {

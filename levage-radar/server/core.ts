@@ -224,5 +224,5 @@ export async function handleHealth(env: Env, q: Query | null): Promise<ApiRespon
       db = "erreur";
     }
   }
-  return { status: 200, body: { app: "MECHANICAL INSPECTOR", pinConfigured: !!env.APP_PIN, database: db } };
+  return { status: 200, body: { app: "MECHANICAL INSPECTOR", pinConfigured: !!env.APP_PIN, database: db, docSearch: !!(env as Env & { BRAVE_API_KEY?: string }).BRAVE_API_KEY } };
 }

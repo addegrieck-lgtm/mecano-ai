@@ -161,3 +161,20 @@ describe("checklists et anti-oubli", () => {
     expect(text).toMatch(/observation/i);
   });
 });
+
+describe("lecture de plaque : champs étendus", async () => {
+  const { parsePlate } = await import("@/modules/plate-parser");
+  it("hauteur de levage, portée, masse", () => {
+    const r = parsePlate([
+      { text: "Hauteur de levage : 6 m", confidence: 90 },
+      { text: "Portée 12,5 m", confidence: 90 },
+      { text: "Masse à vide 2450 kg", confidence: 85 },
+      { text: "CMU 1000 kg", confidence: 92 },
+    ]);
+    const by = Object.fromEntries(r.map((c) => [c.key, c.value]));
+    expect(by.liftHeight).toBe("6 m");
+    expect(by.span).toBe("12,5 m");
+    expect(by.mass).toMatch(/2450 kg/);
+    expect(by.capacity).toBe("1000 kg");
+  });
+});

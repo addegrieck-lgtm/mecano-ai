@@ -1,3 +1,4 @@
+import type { DataStatus, EquipmentConfig, Method, Nature } from "@/modules/referential/model";
 /**
  * Modèle de données de MECHANICAL INSPECTOR.
  *
@@ -137,9 +138,23 @@ export const ID_FIELDS = {
   voltage: "Tension",
   power: "Puissance",
   speed: "Vitesse",
+  span: "Portée",
+  liftHeight: "Hauteur de levage",
+  mass: "Masse",
   other: "Autres caractéristiques",
 } as const;
 export type IdFieldKey = keyof typeof ID_FIELDS;
+
+export interface FieldHistoryEntry {
+  key: IdFieldKey;
+  value: string;
+  source: FieldSource;
+  status: FieldStatus;
+  sourceRef?: string;
+  /** Date à laquelle la valeur avait été enregistrée, et date de son remplacement. */
+  since: string;
+  replacedAt: string;
+}
 
 export interface Equipment extends Base {
   family: Family;
@@ -154,6 +169,16 @@ export interface Equipment extends Base {
   notes?: string;
   platePhotoId?: string;
   lastInspectedAt?: string;
+  /** Type du référentiel technique (ex. « pont_bipoutre »). */
+  typeId?: string;
+  /** Configuration : chaque option porte sa valeur et son statut (confirmée / à confirmer). */
+  config?: EquipmentConfig;
+  /** Fabricant et modèle du catalogue (identifiants), quand la correspondance est établie. */
+  manufacturerId?: string;
+  modelId?: string;
+  modelMatch?: "exact" | "probable" | "a_confirmer";
+  /** Anciennes valeurs d'identification : rien n'est écrasé sans trace. */
+  fieldHistory?: FieldHistoryEntry[];
 }
 
 // ---------------------------------------------------------------------------
@@ -164,11 +189,22 @@ export interface ChecklistPoint {
   id: string;
   label: string;
   help?: string;
+  /** Champs issus du référentiel technique (fiches générées). */
+  method?: Method;
+  nature?: Nature;
+  anomalies?: string[];
+  /** Présence de l'organe ou du point à confirmer (configuration non confirmée). */
+  uncertain?: boolean;
+  refId?: string;
+  reference?: string;
 }
 export interface ChecklistSection {
   id: string;
   title: string;
   points: ChecklistPoint[];
+  componentId?: string;
+  group?: string;
+  uncertain?: boolean;
 }
 
 export interface ChecklistTemplate extends Base {
@@ -217,6 +253,10 @@ export interface Inspection extends Base {
   status: InspectionStatus;
   notes?: string;
   openSection?: string;
+  /** Fiche générée à partir du référentiel : type et configuration au moment de la génération. */
+  generated?: { typeId: string; config: EquipmentConfig; at: string; excluded: { id: string; label: string }[] };
+  /** Antécédents de l'équipement (inspection précédente) : historique, jamais constats du jour. */
+  antecedents?: { inspectionId: string; missionRef: string; date: string; items: { label: string; comment?: string }[]; observations: string[] };
   startedAt?: string;
   finishedAt?: string;
 }
@@ -304,8 +344,28 @@ export const DOC_KINDS = {
   plan: "Plan",
   securite: "Instructions de sécurité",
   certificat: "Certificat / déclaration",
+  manuel_operateur: "Manuel opérateur",
+  manuel_service: "Manuel de service / réparation",
+  pieces: "Catalogue de pièces détachées",
+  schema_hydraulique: "Schéma hydraulique",
+  schema_electrique: "Schéma électrique",
+  abaque: "Tableau de charges / diagramme de capacité",
+  reglage: "Instructions de réglage",
+  bulletin: "Bulletin technique / note de service",
+  catalogue_commercial: "Catalogue commercial (non technique)",
   autre: "Autre document",
 } as const;
+/** Documents directement utiles à la vérification (mis en avant). */
+export const DOC_KINDS_VERIFICATION: DocKind[] = ["notice_utilisation", "manuel_operateur", "notice_maintenance", "abaque", "securite", "reglage", "bulletin"];
+
+export const DOC_ACCESS = {
+  enregistre: "Enregistré sur l'appareil",
+  lien: "Lien seulement (non téléchargé)",
+  compte_requis: "Accès sur compte constructeur",
+  inaccessible: "Inaccessible",
+  trop_volumineux: "Trop volumineux pour le téléchargement automatique",
+} as const;
+export type DocAccess = keyof typeof DOC_ACCESS;
 export type DocKind = keyof typeof DOC_KINDS;
 
 export const MATCH_LEVELS = {
@@ -336,6 +396,157 @@ export interface DocumentRef extends Base {
   notes?: string;
   /** Fichier trop volumineux pour la synchronisation : disponible sur l'appareil d'origine. */
   fileOnOtherDevice?: boolean;
+  // --- Bibliothèque documentaire enrichie --------------------------------------------
+  manufacturerId?: string;
+  modelId?: string;
+  variant?: string;
+  language?: string;
+  revision?: string;
+  publishedAt?: string;
+  downloadedAt?: string;
+  /** Empreinte SHA-256 du fichier original (détection des doublons). */
+  sha256?: string;
+  size?: number;
+  format?: string;
+  access?: DocAccess;
+  accessReason?: string;
+  /** Pages utiles repérées (automatiquement ou par l'inspecteur). */
+  usefulPages?: { page: number; label: string; auto?: boolean }[];
+  /** Regroupe les versions d'un même document ; aucune version n'est supprimée automatiquement. */
+  versionGroup?: string;
+  supersededBy?: string;
+  /** Trouvé par la recherche automatique : requête et score de correspondance. */
+  autoFound?: { query: string; score: number; reasons: string[]; provider: string; at: string };
+  /** Pages sans texte (scannées) lues par OCR. */
+  ocrPages?: number[];
+}
+
+// ---------------------------------------------------------------------------
+// Catalogue technique : fabricants, modèles, extractions, journal
+// ---------------------------------------------------------------------------
+
+export interface Manufacturer extends Base {
+  name: string;
+  aliases: string[];
+  brands: string[];
+  /** Familles du référentiel (A–G) où le fabricant est présent. */
+  families: string[];
+  website?: string;
+  portals?: { label: string; url: string; account: boolean }[];
+  status: DataStatus;
+  source?: string;
+  builtin?: boolean;
+}
+
+export interface SpecValue {
+  key: string;
+  label: string;
+  value: string;
+  unit?: string;
+  source: string;
+  documentId?: string;
+  page?: number;
+  quote?: string;
+  status: DataStatus;
+  at: string;
+}
+
+export interface EquipmentModel extends Base {
+  manufacturerId: string;
+  brand?: string;
+  name: string;
+  reference?: string;
+  typeId?: string;
+  variant?: string;
+  period?: string;
+  aliases?: string[];
+  specs: SpecValue[];
+  status: DataStatus;
+  sources: { label: string; url?: string; at: string }[];
+  /** Dernière recherche documentaire automatique. */
+  docSearchAt?: string;
+}
+
+export const EXTRACTION_KINDS = {
+  caracteristique: "Caractéristique technique",
+  limite: "Limite d'utilisation",
+  securite: "Dispositif de sécurité",
+  maintenance: "Instruction de maintenance",
+  controle: "Contrôle recommandé",
+  usure: "Critère d'usure / remplacement",
+  essai: "Condition d'essai",
+  reglage: "Instruction de réglage",
+  attention: "Point d'attention",
+} as const;
+export type ExtractionKind = keyof typeof EXTRACTION_KINDS;
+
+export interface Extraction extends Base {
+  documentId: string;
+  modelId?: string;
+  kind: ExtractionKind;
+  label: string;
+  value?: string;
+  unit?: string;
+  page: number;
+  /** Passage d'origine, cité mot pour mot. */
+  quote: string;
+  confidence: number;
+  /** « verifiee_texte » : le passage a été retrouvé tel quel à la page indiquée. */
+  status: "proposee" | "verifiee_texte" | "validee" | "rejetee";
+  provider: string;
+}
+
+export interface RefPointCustom extends Base {
+  typeId?: string;
+  /** Point propre à un modèle (issu de sa notice) : ajouté aux seules fiches de ce modèle. */
+  modelId?: string;
+  componentId: string;
+  label: string;
+  method: Method;
+  nature: Nature;
+  anomalies?: string[];
+  reference?: string;
+  documentId?: string;
+  page?: number;
+  status: DataStatus;
+}
+
+export const JOURNAL_KINDS = {
+  recherche: "Recherche",
+  telechargement: "Téléchargement",
+  extraction: "Extraction",
+  classement: "Classement",
+  enrichissement: "Enrichissement",
+  doublon: "Doublon",
+  version: "Nouvelle version",
+  migration: "Migration",
+  erreur: "Erreur",
+} as const;
+
+export interface JournalEntry extends Base {
+  at: string;
+  kind: keyof typeof JOURNAL_KINDS;
+  summary: string;
+  detail?: string;
+  entity?: string;
+  entityId?: string;
+  url?: string;
+  result: "ok" | "a_confirmer" | "echec" | "ignore";
+}
+
+/** Tâche de la file d'automatisation (propre à l'appareil, non synchronisée). */
+export interface Job {
+  id: string;
+  kind: "catalog_match" | "doc_search" | "doc_fetch" | "doc_text" | "doc_analyze" | "version_check";
+  /** Clé d'unicité : une même tâche n'est jamais empilée deux fois. */
+  key: string;
+  payload: Record<string, unknown>;
+  status: "en_attente" | "en_cours" | "termine" | "echec";
+  attempts: number;
+  notBefore?: string;
+  createdAt: string;
+  updatedAt: string;
+  error?: string;
 }
 
 // ---------------------------------------------------------------------------

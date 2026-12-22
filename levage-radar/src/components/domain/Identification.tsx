@@ -13,13 +13,21 @@ import { PhotoInput, Thumb, PhotoViewer } from "./photos";
 import { FamilySelect } from "./pickers";
 import { readPlate, type OcrResult } from "@/services/ocr";
 import { nowIso } from "@/lib/util";
+import { identificationChanged } from "@/services/automation";
+import { CatalogCard, FieldHistoryCard, TypeAndConfig } from "./TechnicalProfile";
 
 const SOURCE_LABEL: Record<IdField["source"], string> = { saisie: "Saisie", ocr: "Lecture de plaque", documentation: "Documentation", historique: "Historique" };
 
 export async function setField(eq: Equipment, key: IdFieldKey, patch: Partial<IdField>) {
-  const cur = eq.fields[key];
+  const fresh = (await db.equipment.get(eq.id)) ?? eq;
+  const cur = fresh.fields[key];
   const next: IdField = { value: "", source: "saisie", status: "a_confirmer", ...cur, ...patch, updatedAt: nowIso() };
-  await update<Equipment>("equipment", eq.id, { fields: { ...eq.fields, [key]: next } }, { summary: `${ID_FIELDS[key]} : ${next.value || "—"} (${next.status === "confirme" ? "confirmé" : next.status === "indisponible" ? "indisponible" : "à confirmer"})` });
+  // Une valeur remplacée est conservée dans l'historique, avec sa date et sa source.
+  const history = [...(fresh.fieldHistory ?? [])];
+  if (cur?.value && cur.value !== next.value) history.push({ key, value: cur.value, source: cur.source, status: cur.status, sourceRef: cur.sourceRef, since: cur.updatedAt, replacedAt: next.updatedAt });
+  const changed = cur?.value !== next.value || cur?.status !== next.status;
+  await update<Equipment>("equipment", eq.id, { fields: { ...fresh.fields, [key]: next }, fieldHistory: history }, { summary: `${ID_FIELDS[key]} : ${next.value || "—"} (${next.status === "confirme" ? "confirmé" : next.status === "indisponible" ? "indisponible" : "à confirmer"})` });
+  if (changed) identificationChanged(eq.id, key);
 }
 
 /**
@@ -64,9 +72,11 @@ export function IdentificationPanel({ equipment, missionId, inspectionId }: { eq
           <FamilySelect value={equipment.family} onChange={(v) => update<Equipment>("equipment", equipment.id, { family: v as Family }, { summary: `Famille : ${FAMILIES[v as Family]}` })} />
           <AutoField label="Emplacement" optional value={equipment.location} onSave={(v) => update<Equipment>("equipment", equipment.id, { location: v })} />
           <AutoField label="Repère interne client" optional value={equipment.internalRef} onSave={(v) => update<Equipment>("equipment", equipment.id, { internalRef: v })} />
-          <AutoField label="Configuration" optional multiline rows={2} className="sm:col-span-2" value={equipment.configuration} onSave={(v) => update<Equipment>("equipment", equipment.id, { configuration: v })} placeholder="Options, accessoires, particularités utiles au contrôle" />
+          <AutoField label="Particularités" optional multiline rows={2} className="sm:col-span-2" value={equipment.configuration} onSave={(v) => update<Equipment>("equipment", equipment.id, { configuration: v })} placeholder="Options, accessoires, particularités utiles au contrôle" />
         </div>
       </Card>
+
+      <TypeAndConfig equipment={equipment} inspectionId={inspectionId} />
 
       <Card>
         <CardHeader title="Plaque signalétique" icon={ScanText} subtitle="Lecture locale sur l'appareil — aucune image n'est envoyée" />
@@ -163,6 +173,8 @@ export function IdentificationPanel({ equipment, missionId, inspectionId }: { eq
           })}
         </ul>
       </Card>
+      <CatalogCard equipment={equipment} />
+      <FieldHistoryCard equipment={equipment} />
       {viewer && <PhotoViewer photo={viewer} onClose={() => setViewer(null)} />}
     </div>
   );

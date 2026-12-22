@@ -8,7 +8,13 @@ import type {
   Conflict,
   DocumentRef,
   Equipment,
+  EquipmentModel,
+  Extraction,
   Inspection,
+  Job,
+  JournalEntry,
+  Manufacturer,
+  RefPointCustom,
   LibraryObservation,
   Mission,
   Observation,
@@ -44,6 +50,12 @@ export class InspectorDB extends Dexie {
   conflicts!: EntityTable<Conflict, "id">;
   settings!: EntityTable<Setting, "key">;
   outbox!: EntityTable<OutboxEntry, "key">;
+  manufacturers!: EntityTable<Manufacturer, "id">;
+  models!: EntityTable<EquipmentModel, "id">;
+  extractions!: EntityTable<Extraction, "id">;
+  refPoints!: EntityTable<RefPointCustom, "id">;
+  journal!: EntityTable<JournalEntry, "id">;
+  jobs!: EntityTable<Job, "id">;
 
   constructor(name = "mechanical-inspector") {
     super(name);
@@ -66,6 +78,17 @@ export class InspectorDB extends Dexie {
       settings: "key",
       outbox: "key, table, at",
     });
+    // Version 2 : bibliothèque technique. Migration uniquement additive (aucune table ni donnée supprimée).
+    this.version(2).stores({
+      equipment: "id, family, companyId, siteId, updatedAt, lastInspectedAt, typeId, modelId, manufacturerId",
+      documents: "id, *equipmentIds, manufacturer, model, updatedAt, modelId, manufacturerId, sha256, versionGroup",
+      manufacturers: "id, name, updatedAt",
+      models: "id, manufacturerId, name, typeId, updatedAt",
+      extractions: "id, documentId, modelId, status, updatedAt",
+      refPoints: "id, typeId, componentId, updatedAt",
+      journal: "id, at, kind, entityId, updatedAt",
+      jobs: "id, &key, status, kind, updatedAt",
+    });
   }
 }
 
@@ -83,6 +106,11 @@ export const SYNC_TABLES = [
   "coefficients",
   "templates",
   "appointments",
+  "manufacturers",
+  "models",
+  "extractions",
+  "refPoints",
+  "journal",
 ] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 

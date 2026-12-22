@@ -135,7 +135,10 @@ export function ChecklistFocus({
     <div className="grid gap-4">
       <div ref={top} className="scroll-mt-20 rounded-xl border border-line-soft bg-card/70 p-4 md:p-5">
         <div className="flex items-center justify-between gap-3 text-xs text-fg-2">
-          <span className="truncate">{pt.section.title}</span>
+          <span className="truncate">
+            {pt.section.title}
+            {(pt.section.uncertain || pt.uncertain) && <span className="ml-2 text-warn">· à confirmer</span>}
+          </span>
           <span className="shrink-0 tabular">
             Point {i + 1} / {points.length}
           </span>
@@ -162,7 +165,7 @@ export function ChecklistFocus({
         </div>
       )}
 
-      <PointDetail key={pt.id} inspection={inspection} equipment={equipment} pointId={pt.id} help={pt.help} onObservation={() => onObservation(pt.id)} />
+      <PointDetail key={pt.id} inspection={inspection} equipment={equipment} pointId={pt.id} help={pt.help} point={pt} onObservation={() => onObservation(pt.id)} />
 
       {/* Espace réservé sous la barre d'action (téléphone et tablette) */}
       <div aria-hidden className="lg:hidden" style={{ height: barH }} />

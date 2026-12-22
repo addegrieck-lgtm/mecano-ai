@@ -29,6 +29,9 @@ const LABELS: { key: IdFieldKey; re: RegExp }[] = [
   { key: "voltage", re: /\b(tension|voltage|spannung)\b/i },
   { key: "power", re: /\b(puissance|power|leistung)\b/i },
   { key: "speed", re: /\b(vitesse|speed|geschwindigkeit)\b/i },
+  { key: "liftHeight", re: /\b(hauteur\s+de\s+(levage|travail|plate-?forme)|course\s+du\s+crochet|lift(ing)?\s+height|working\s+height|hubh[öo]he|arbeitsh[öo]he)\b/i },
+  { key: "span", re: /\b(port[ée]e(\s+maxi(male)?)?|span|outreach|reach|spannweite|ausladung)\b/i },
+  { key: "mass", re: /\b(masse(\s+(totale|[àa]\s+vide))?|poids(\s+(total|[àa]\s+vide))?|weight|unladen\s+mass|eigengewicht|gewicht)\b/i },
 ];
 
 const SEP = /^[\s:=.\-–—/]+/;

@@ -73,3 +73,42 @@ describe("synchronisation", () => {
     expect(JSON.stringify(hl.body)).not.toContain("424242");
   });
 });
+
+describe("documentation : recherche et récupération", async () => {
+  const { handleDocSearch, handleDocFetch, isPrivateAddress, assertPublicHttps } = await import("../server/docs");
+  const { signSession: sign } = await import("../server/core");
+  const env = { APP_PIN: "424242", SESSION_SECRET: "s", BRAVE_API_KEY: undefined as string | undefined };
+  const cookie = () => ({ cookie: `mi_session=${encodeURIComponent(sign(env, Date.now() + 60_000))}` });
+
+  it("refuse sans session, signale l'absence de clé", async () => {
+    expect((await handleDocSearch({ method: "POST", headers: {}, body: { queries: ["x"] } }, env, null)).status).toBe(401);
+    const r = await handleDocSearch({ method: "POST", headers: cookie(), body: { queries: ["JLG 450AJ manual"] } }, env, null);
+    expect(r.status).toBe(503);
+    expect((r.body as { code: string }).code).toBe("SEARCH_NOT_CONFIGURED");
+  });
+
+  it("adresses privées et non HTTPS refusées", async () => {
+    for (const ip of ["127.0.0.1", "10.2.3.4", "192.168.1.1", "172.20.0.1", "169.254.169.254", "::1", "fd00::1", "::ffff:10.0.0.1", "100.64.0.1"]) expect(isPrivateAddress(ip), ip).toBe(true);
+    for (const ip of ["8.8.8.8", "151.101.1.1", "2606:4700::1111"]) expect(isPrivateAddress(ip), ip).toBe(false);
+    await expect(assertPublicHttps("http://example.com/a.pdf")).rejects.toThrow(/HTTPS/);
+    await expect(assertPublicHttps("https://169.254.169.254/latest")).rejects.toThrow(/non publique/);
+    await expect(assertPublicHttps("https://interne.local/x", async () => ["10.0.0.5"])).rejects.toThrow(/non publique/);
+    await expect(assertPublicHttps("https://user:pw@example.com/x")).rejects.toThrow(/identifiants/);
+  });
+
+  it("télécharge un PDF public, signale un accès protégé sans le contourner", async () => {
+    const pdf = new Response(new TextEncoder().encode("%PDF-1.4 contenu"), { status: 200, headers: { "content-type": "application/pdf" } });
+    const ok = await handleDocFetch({ method: "POST", headers: cookie(), body: { url: "https://8.8.8.8/notice.pdf" } }, env, null, (async () => pdf) as typeof fetch);
+    const b = ok.body as { access: string; sha256: string; size: number };
+    expect(b.access).toBe("enregistre");
+    expect(b.sha256).toMatch(/^[a-f0-9]{64}$/);
+    const denied = await handleDocFetch({ method: "POST", headers: cookie(), body: { url: "https://8.8.8.8/protege.pdf" } }, env, null, (async () => new Response("", { status: 403 })) as typeof fetch);
+    expect((denied.body as { access: string }).access).toBe("compte_requis");
+    const login = await handleDocFetch({ method: "POST", headers: cookie(), body: { url: "https://8.8.8.8/login" } }, env, null, (async () => new Response("<html>", { status: 200, headers: { "content-type": "text/html" } })) as typeof fetch);
+    expect((login.body as { access: string }).access).toBe("lien");
+    let calls = 0;
+    const redirectPrivate = await handleDocFetch({ method: "POST", headers: cookie(), body: { url: "https://8.8.8.8/r" } }, env, null, (async () => (calls++, new Response("", { status: 302, headers: { location: "https://127.0.0.1/secret" } }))) as typeof fetch);
+    expect(redirectPrivate.status).toBe(400);
+    expect(calls).toBe(1);
+  });
+});

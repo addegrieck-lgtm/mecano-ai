@@ -153,3 +153,97 @@ function safeParse(raw: string): VisionResult | null {
     return null;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Lecture des documentations constructeur
+// ---------------------------------------------------------------------------
+
+export interface DocExtractionItem {
+  kind: "caracteristique" | "limite" | "securite" | "maintenance" | "controle" | "usure" | "essai" | "reglage" | "attention";
+  label: string;
+  value: string;
+  unit: string;
+  page: number;
+  quote: string;
+  confidence: number;
+  component: string;
+}
+
+const DOC_SYSTEM = `Tu lis la documentation d'un fabricant de machines pour aider un inspecteur.
+Tu extrais uniquement des informations écrites dans le texte fourni, chacune avec :
+- la page exacte (numéro indiqué en tête de chaque page fournie) ;
+- un passage cité MOT POUR MOT, copié depuis cette page (10 à 300 caractères), sans le traduire ni le reformuler.
+Règles impératives : ne rien déduire, ne rien compléter, ne rien convertir. Si une valeur n'est pas écrite, ne l'extrais pas.
+Ne formule aucune conclusion de conformité. Les libellés sont en français ; la citation reste dans la langue du document.`;
+
+const DOC_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["items"],
+  properties: {
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["kind", "label", "value", "unit", "page", "quote", "confidence", "component"],
+        properties: {
+          kind: { type: "string", enum: ["caracteristique", "limite", "securite", "maintenance", "controle", "usure", "essai", "reglage", "attention"] },
+          label: { type: "string" },
+          value: { type: "string" },
+          unit: { type: "string" },
+          page: { type: "integer" },
+          quote: { type: "string" },
+          confidence: { type: "integer" },
+          component: { type: "string" },
+        },
+      },
+    },
+  },
+} as const;
+
+/**
+ * Extraction structurée depuis le texte de pages d'une documentation publique.
+ * Le résultat est ensuite vérifié localement : toute citation introuvable à la page indiquée est écartée.
+ */
+export async function extractFromDocument(
+  p: Preferences,
+  input: { manufacturer?: string; model?: string; typeLabel?: string; components: { id: string; label: string }[]; pages: { page: number; text: string }[] },
+): Promise<DocExtractionItem[]> {
+  const st = aiStatus(p, "texte");
+  if (!st.available) throw new Error(`Analyse indisponible : ${st.reason}`);
+  const corpus = input.pages.map((x) => `=== PAGE ${x.page} ===\n${x.text}`).join("\n\n");
+  const user = `Équipement : ${input.manufacturer ?? "?"} ${input.model ?? ""}${input.typeLabel ? ` (${input.typeLabel})` : ""}.
+Organes connus (champ "component" : identifiant de la liste, ou "" si aucun ne convient) :
+${input.components.map((c) => `${c.id} = ${c.label}`).join("\n")}
+
+Extrais : caractéristiques techniques (charge nominale, portée, hauteur, masse, vitesses, pression, énergie…), limites d'utilisation, dispositifs de sécurité, instructions de maintenance, contrôles recommandés par le fabricant (avec leur fréquence si écrite), critères d'usure ou de remplacement, conditions d'essai, instructions de réglage, points d'attention. 40 éléments au plus, les plus utiles à une vérification.
+Réponds en JSON : {"items":[{"kind","label","value","unit","page","quote","confidence":0-100,"component"}]}
+
+${corpus}`;
+  let raw = "";
+  if (p.aiProvider === "ollama") raw = await ollamaChat(p, p.ollamaModel, DOC_SYSTEM, user, undefined, true);
+  else {
+    const client = await anthropicClient(p);
+    const r = await client.beta.messages.create({
+      model: p.anthropicModel,
+      max_tokens: 16000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "medium", format: { type: "json_schema", schema: DOC_SCHEMA } },
+      system: DOC_SYSTEM,
+      messages: [{ role: "user", content: user }],
+    } as Parameters<typeof client.beta.messages.create>[0]);
+    const stop = "stop_reason" in r ? (r.stop_reason as string) : "";
+    if (stop === "refusal") throw new Error("Le service a refusé d'analyser ce document.");
+    if (stop === "schema_enforcement_failed") throw Object.assign(new Error("Réponse inexploitable."), { retry: true });
+    raw = ("content" in r ? r.content : []).map((b) => (b.type === "text" ? b.text : "")).join("");
+  }
+  try {
+    const m = raw.match(/\{[\s\S]*\}/);
+    const v = JSON.parse(m ? m[0] : raw) as { items?: DocExtractionItem[] };
+    return Array.isArray(v.items) ? v.items.filter((x) => x && typeof x.quote === "string" && Number.isInteger(x.page)) : [];
+  } catch {
+    throw Object.assign(new Error("Réponse inexploitable."), { retry: true });
+  }
+}

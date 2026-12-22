@@ -1,4 +1,5 @@
 import { Badge, type Tone } from "@/components/ui/surface";
+import { DATA_STATUSES, NATURES, type DataStatus, type Nature } from "@/modules/referential/model";
 import { APPOINTMENT_STATUSES, INSPECTION_STATUSES, MISSION_STATUSES, POINT_STATES, SEVERITIES, type AppointmentStatus, type FieldStatus, type InspectionStatus, type MissionStatus, type PointState, type Severity } from "@/db/types";
 import { STATUS_TONE } from "@/modules/planning";
 
@@ -32,3 +33,23 @@ export const DemoBadge = () => (
     Fictif
   </Badge>
 );
+
+const DATA_TONE: Record<DataStatus, Tone> = { officielle: "ok", fiable: "ok", validee: "ok", saisie: "info", a_confirmer: "warn", probable: "warn", non_disponible: "neutral", non_applicable: "neutral" };
+const DATA_SHORT: Record<DataStatus, string> = {
+  officielle: "Source officielle",
+  fiable: "Source fiable",
+  a_confirmer: "À confirmer",
+  probable: "Correspondance probable",
+  non_disponible: "Non disponible",
+  non_applicable: "Non applicable",
+  saisie: "Saisie manuelle",
+  validee: "Validée",
+};
+export const DataStatusBadge = ({ status }: { status: DataStatus }) => (
+  <Badge tone={DATA_TONE[status]} className="cursor-help">
+    <span title={DATA_STATUSES[status]}>{DATA_SHORT[status]}</span>
+  </Badge>
+);
+
+const NATURE_TONE: Record<Nature, Tone> = { reglementaire: "accent", constructeur: "info", complementaire: "neutral" };
+export const NatureBadge = ({ nature }: { nature: Nature }) => <Badge tone={NATURE_TONE[nature]}>{NATURES[nature]}</Badge>;

@@ -47,7 +47,10 @@ export function App() {
     void bootstrap().finally(() => setReady(true));
   }, []);
   useEffect(() => {
-    if (unlocked) startAutoSync();
+    if (unlocked) {
+      startAutoSync();
+      void import("@/services/automation").then((m) => m.startAutomation());
+    }
   }, [unlocked]);
 
   if (!ready) return <PageLoader />;

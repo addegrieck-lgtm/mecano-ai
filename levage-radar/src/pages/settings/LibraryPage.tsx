@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ListChecks, Calculator, Plus, Trash2, Copy, ChevronDown, Pencil, ArrowUp, ArrowDown } from "lucide-react";
+import { ListChecks, Calculator, Plus, Trash2, Copy, ChevronDown, Pencil, ArrowUp, ArrowDown, Boxes, Factory, FileText, Quote, ScrollText, Bot, Scale, Gauge } from "lucide-react";
+import { AutomationTab, CatalogTab, CoverageTab, ExtractionsTab, JournalTab, LibraryDocumentsTab, ReferentialTab, RegulatoryTab } from "@/pages/library/LibraryTabs";
 import { db } from "@/db/db";
 import { create, remove, update } from "@/db/repo";
 import { FAMILIES, MISSION_TYPES, TEST_KINDS, type ChecklistSection, type ChecklistTemplate, type Coefficient, type Family, type MissionType, type TestKind } from "@/db/types";
@@ -13,26 +14,51 @@ import { FamilySelect } from "@/components/domain/pickers";
 import { formatNumber } from "@/modules/test-engine";
 import { cx, uid } from "@/lib/util";
 
-type Tab = "checklists" | "coefficients";
+const TABS = ["referentiel", "catalogue", "documents", "extractions", "journal", "automatisation", "couverture", "reglementaire", "checklists", "coefficients"] as const;
+type Tab = (typeof TABS)[number];
 
-/** Bibliothèque technique : modèles de checklist et coefficients d'essai sourcés. */
+/** Bibliothèque technique : référentiel, catalogue, documentation, extractions, journal et automatisation. */
 export default function LibraryPage() {
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get("onglet") === "coefficients" ? "coefficients" : "checklists";
+  const raw = params.get("onglet") as Tab | null;
+  const tab: Tab = raw && TABS.includes(raw) ? raw : "referentiel";
+  const counts = useLiveQuery(async () => ({
+    docs: (await db.documents.toArray()).filter((d) => !d.deleted).length,
+    ex: (await db.extractions.toArray()).filter((x) => !x.deleted && x.status !== "rejetee").length,
+    makers: await db.manufacturers.count(),
+    jobs: await db.jobs.where("status").anyOf("en_attente", "en_cours").count(),
+  }), []);
   return (
     <>
-      <PageHeader title="Bibliothèque technique" subtitle="Vos référentiels : checklists et coefficients d'essai" />
+      <PageHeader title="Bibliothèque technique" subtitle="Se construit et se documente automatiquement à partir de vos équipements" />
       <div className="mb-5">
         <Tabs<Tab>
           value={tab}
           onChange={(t) => setParams({ onglet: t }, { replace: true })}
           tabs={[
+            { id: "referentiel", label: "Référentiel", icon: Boxes },
+            { id: "catalogue", label: "Fabricants et modèles", icon: Factory, count: counts?.makers },
+            { id: "documents", label: "Documents", icon: FileText, count: counts?.docs },
+            { id: "extractions", label: "Informations extraites", icon: Quote, count: counts?.ex },
+            { id: "journal", label: "Journal", icon: ScrollText },
+            { id: "automatisation", label: "Automatisation", icon: Bot, count: counts?.jobs },
+            { id: "couverture", label: "Couverture", icon: Gauge },
+            { id: "reglementaire", label: "Réglementaire", icon: Scale },
             { id: "checklists", label: "Checklists", icon: ListChecks },
             { id: "coefficients", label: "Coefficients d'essai", icon: Calculator },
           ]}
         />
       </div>
-      {tab === "checklists" ? <Checklists /> : <Coefficients />}
+      {tab === "referentiel" && <ReferentialTab />}
+      {tab === "catalogue" && <CatalogTab />}
+      {tab === "documents" && <LibraryDocumentsTab />}
+      {tab === "extractions" && <ExtractionsTab />}
+      {tab === "journal" && <JournalTab />}
+      {tab === "automatisation" && <AutomationTab />}
+      {tab === "couverture" && <CoverageTab />}
+      {tab === "reglementaire" && <RegulatoryTab />}
+      {tab === "checklists" && <Checklists />}
+      {tab === "coefficients" && <Coefficients />}
     </>
   );
 }

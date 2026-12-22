@@ -3,14 +3,14 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronDown, Filter } from "lucide-react";
 import { db } from "@/db/db";
 import { POINT_STATES, type Equipment, type Inspection, type PointState } from "@/db/types";
-import { ProgressBar, Segmented } from "@/components/ui/surface";
+import { Badge, ProgressBar, Segmented } from "@/components/ui/surface";
 import { Button } from "@/components/ui/button";
 import { Sheet, useToast } from "@/components/ui/overlay";
 import { ObservationComposer } from "@/components/domain/ObservationComposer";
 import { PhotoGallery } from "@/components/domain/photos";
 import { inspectionProgress } from "@/modules/inspection";
 import { usePrefs } from "@/app/preferences";
-import { cx } from "@/lib/util";
+import { cx, formatDate } from "@/lib/util";
 import { PointDetail, STATE_UI, restorePoint, setPoint } from "./checklist-common";
 import { ChecklistFocus } from "./ChecklistFocus";
 
@@ -71,6 +71,31 @@ export function ChecklistTab({ inspection, equipment }: { inspection: Inspection
 
   return (
     <div className="grid gap-4">
+      {inspection.antecedents && (
+        <details className="rounded-xl border border-warn/40 bg-warn/5 p-4">
+          <summary className="cursor-pointer text-sm font-semibold">
+            Antécédents : {inspection.antecedents.items.length} anomalie(s), {inspection.antecedents.observations.length} observation(s) — inspection du {formatDate(inspection.antecedents.date)}
+            {inspection.antecedents.missionRef ? ` (mission ${inspection.antecedents.missionRef})` : ""}
+          </summary>
+          <p className="text-xs text-fg-3 mt-2">Historique à revérifier sur place : rien n'est reporté dans la fiche du jour.</p>
+          <ul className="mt-2 grid gap-1 text-sm">
+            {inspection.antecedents.items.map((x, i) => (
+              <li key={`a${i}`}>
+                • {x.label}
+                {x.comment ? <span className="text-fg-3"> — {x.comment}</span> : null}
+              </li>
+            ))}
+            {inspection.antecedents.observations.map((o, i) => (
+              <li key={`o${i}`} className="text-fg-2">
+                • {o}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {!!inspection.generated?.excluded.length && (
+        <p className="text-xs text-fg-3">Fiche adaptée : organes écartés car absents de la configuration confirmée — {inspection.generated.excluded.map((e) => e.label).join(", ")}.</p>
+      )}
       {/* Résumé global */}
       <div className="rounded-xl border border-line-soft bg-card/70 p-4">
         <div className="flex items-center justify-between gap-3 mb-3">
@@ -130,6 +155,7 @@ export function ChecklistTab({ inspection, equipment }: { inspection: Inspection
             <button onClick={() => toggle(s.id)} className="w-full flex items-center gap-3 px-4 h-14 text-left hover:bg-card/60" aria-expanded={isOpen}>
               <ChevronDown className={cx("size-4 text-fg-3 transition-transform", !isOpen && "-rotate-90")} />
               <span className="flex-1 min-w-0 text-sm font-semibold truncate">{s.title}</span>
+              {s.uncertain && <Badge tone="warn">À confirmer</Badge>}
               {anomalies > 0 && <span className="text-xs font-medium text-[#ff8b8b]">{anomalies} anom.</span>}
               <span className={cx("text-xs tabular", done === s.points.length ? "text-[#5fd39b]" : "text-fg-3")}>
                 {done}/{s.points.length}
@@ -145,7 +171,11 @@ export function ChecklistTab({ inspection, equipment }: { inspection: Inspection
                     <li key={pt.id} className="px-4 py-3">
                       <div className="flex flex-col lg:flex-row lg:items-center gap-3">
                         <button className="flex-1 min-w-0 text-left" onClick={() => setDetail(detail === pt.id ? null : pt.id)}>
-                          <span className={cx("block", big ? "text-base" : "text-sm")}>{pt.label}</span>
+                          <span className={cx("block", big ? "text-base" : "text-sm")}>
+                            {pt.label}
+                            {pt.uncertain && !s.uncertain && <span className="ml-2 text-xs text-warn">à confirmer</span>}
+                            {pt.nature === "constructeur" && <span className="ml-2 text-xs text-info">constructeur</span>}
+                          </span>
                           {!!(r?.comment || r?.measure || nObs || nPh) && (
                             <span className="block text-xs text-fg-3 mt-0.5 truncate">
                               {[r?.measure && `Mesure : ${r.measure}`, r?.comment, nObs && `${nObs} observation(s)`, nPh && `${nPh} photo(s)`].filter(Boolean).join(" · ")}
@@ -176,7 +206,7 @@ export function ChecklistTab({ inspection, equipment }: { inspection: Inspection
                       </div>
                       {detail === pt.id && (
                         <div className="mt-3">
-                          <PointDetail inspection={inspection} equipment={equipment} pointId={pt.id} help={pt.help} onObservation={() => setObsFor(pt.id)} />
+                          <PointDetail inspection={inspection} equipment={equipment} pointId={pt.id} help={pt.help} point={pt} onObservation={() => setObsFor(pt.id)} />
                         </div>
                       )}
                     </li>

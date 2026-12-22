@@ -61,3 +61,39 @@ export function suggestMatch(doc: Pick<DocumentRef, "manufacturer" | "model">, e
   if (sameMaker) return "gamme";
   return "incertain";
 }
+
+/** Empreinte SHA-256 (hexadécimal) d'un fichier : détection des doublons et des nouvelles versions. */
+export async function sha256Hex(blob: Blob): Promise<string> {
+  const h = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Lecture OCR locale des pages scannées (sans texte) d'un PDF. Limité à `max` pages pour
+ * préserver l'appareil ; les pages non lues restent signalées.
+ */
+export async function ocrPdfPages(file: Blob, pageNumbers: number[], max = 8): Promise<Record<number, string>> {
+  const pdfjs = await import("pdfjs-dist");
+  const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
+  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+  const { createWorker } = await import("tesseract.js");
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const ocr = await createWorker(["fra", "eng"], 1);
+  const out: Record<number, string> = {};
+  try {
+    for (const n of pageNumbers.slice(0, max)) {
+      const page = await doc.getPage(n);
+      const viewport = page.getViewport({ scale: 2 });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.min(3000, viewport.width);
+      canvas.height = Math.min(4000, viewport.height);
+      await page.render({ canvasContext: canvas.getContext("2d")!, viewport } as Parameters<typeof page.render>[0]).promise;
+      const { data } = await ocr.recognize(canvas);
+      out[n] = data.text.replace(/[ \t]+/g, " ").trim();
+    }
+  } finally {
+    await ocr.terminate();
+    await doc.destroy();
+  }
+  return out;
+}

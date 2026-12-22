@@ -339,7 +339,8 @@ export async function exportMission(missionId: string, format: ExportFormat, csv
 
 const BLOB_KEYS = ["blob", "thumb", "annotated", "file"] as const;
 
-export async function exportBackup(): Promise<void> {
+/** Construit l'archive de sauvegarde complète (données + fichiers). */
+export async function buildBackup(): Promise<Blob> {
   const { zipSync, strToU8 } = await import("fflate");
   const files: Record<string, Uint8Array> = {};
   const data: Record<string, unknown[]> = {};
@@ -359,8 +360,12 @@ export async function exportBackup(): Promise<void> {
       data[t].push(copy);
     }
   }
-  files["donnees.json"] = strToU8(JSON.stringify({ app: "mechanical-inspector", version: 1, exportedAt: new Date().toISOString(), data }));
-  downloadBlob(new Blob([zipSync(files) as BlobPart], { type: "application/zip" }), `sauvegarde_mechanical-inspector_${new Date().toISOString().slice(0, 10)}.zip`);
+  files["donnees.json"] = strToU8(JSON.stringify({ app: "mechanical-inspector", version: db.verno, exportedAt: new Date().toISOString(), data }));
+  return new Blob([zipSync(files) as BlobPart], { type: "application/zip" });
+}
+
+export async function exportBackup(): Promise<void> {
+  downloadBlob(await buildBackup(), `sauvegarde_mechanical-inspector_${new Date().toISOString().slice(0, 10)}.zip`);
   await audit("application", "sauvegarde", "export", "Sauvegarde complète exportée");
 }
 

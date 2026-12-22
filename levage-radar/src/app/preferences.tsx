@@ -28,6 +28,10 @@ export interface Preferences {
   fieldMode: boolean;
   /** Présentation de la checklist : liste complète ou un point à la fois. */
   checklistView: "liste" | "point";
+  /** Bibliothèque technique automatique : rapprochement, recherche, téléchargement, lecture. */
+  autoLibrary: boolean;
+  /** Analyse automatique (par l'assistant IA configuré) des documentations publiques trouvées en ligne. */
+  autoAnalyzeDocs: boolean;
 }
 
 export const DEFAULT_PREFS: Preferences = {
@@ -52,7 +56,14 @@ export const DEFAULT_PREFS: Preferences = {
   showDemo: true,
   fieldMode: false,
   checklistView: "liste",
+  autoLibrary: true,
+  autoAnalyzeDocs: true,
 };
+
+/** Lecture des préférences hors composant React (moteur d'automatisation). */
+export async function readPrefs(): Promise<Preferences> {
+  return { ...DEFAULT_PREFS, ...(((await db.settings.get("prefs"))?.value as Partial<Preferences>) ?? {}) };
+}
 
 const Ctx = createContext<{ prefs: Preferences; set: <K extends keyof Preferences>(k: K, v: Preferences[K]) => Promise<void> }>({
   prefs: DEFAULT_PREFS,

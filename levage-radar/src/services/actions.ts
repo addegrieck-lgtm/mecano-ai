@@ -3,6 +3,8 @@ import { audit, create, update } from "@/db/repo";
 import type { Appointment, AppointmentStatus, Equipment, Family, Inspection, Mission, MissionStatus, MissionType } from "@/db/types";
 import { APPOINTMENT_STATUSES, MISSION_STATUSES } from "@/db/types";
 import { templateFor } from "@/modules/seed-templates";
+import { TYPE_BY_ID } from "@/modules/referential/catalog";
+import { composeChecklist } from "@/modules/referential/compose";
 import { isoDate, nowIso, siteAddress } from "@/lib/util";
 
 /** Référence lisible et unique : MI-AAAAMMJJ-NN. */
@@ -39,23 +41,50 @@ export async function addEquipmentToMission(missionId: string, equipmentId: stri
   if (existing) return existing;
   const eq = await db.equipment.get(equipmentId);
   if (!eq) throw new Error("Équipement introuvable.");
-  const tpl = templateFor(await db.templates.toArray(), eq.family);
   const order = (await db.inspections.where("missionId").equals(missionId).toArray()).filter((i) => !i.deleted).length;
+  const type = eq.typeId ? TYPE_BY_ID.get(eq.typeId) : undefined;
+  let base: Pick<Inspection, "templateId" | "templateName" | "sections" | "generated">;
+  if (type) {
+    // Fiche adaptée : organes du type filtrés par la configuration confirmée.
+    const custom = (await db.refPoints.toArray()).filter((p) => !p.deleted);
+    const comp = composeChecklist(type, eq.config, custom, undefined, eq.modelId);
+    base = { templateName: `Fiche adaptée — ${type.label}`, sections: comp.sections, generated: { typeId: type.id, config: structuredClone(eq.config ?? {}), at: nowIso(), excluded: comp.excluded } };
+  } else {
+    const tpl = templateFor(await db.templates.toArray(), eq.family);
+    base = { templateId: tpl?.id, templateName: tpl?.name, sections: structuredClone(tpl?.sections ?? []) };
+  }
+  // Préparation : rapprochement et documentation relancés si nécessaire (en arrière-plan).
+  if ((eq.fields.manufacturer?.value || eq.fields.brand?.value) && !eq.demo) {
+    const model = eq.modelId ? await db.models.get(eq.modelId) : undefined;
+    if (!model || !model.docSearchAt || Date.now() - Date.parse(model.docSearchAt) > 30 * 86_400_000) {
+      const { identificationChanged } = await import("./automation");
+      identificationChanged(eq.id);
+    }
+  }
   return create<Inspection>(
     "inspections",
-    {
-      missionId,
-      equipmentId,
-      order,
-      templateId: tpl?.id,
-      templateName: tpl?.name,
-      sections: structuredClone(tpl?.sections ?? []),
-      results: {},
-      status: "a_faire",
-      demo: eq.demo,
-    },
+    { missionId, equipmentId, order, ...base, antecedents: await antecedentsOf(equipmentId, missionId), results: {}, status: "a_faire", demo: eq.demo },
     `Fiche créée pour ${eq.label}`,
   );
+}
+
+/**
+ * Antécédents : anomalies et observations de la dernière inspection de l'équipement.
+ * Ils sont présentés comme historique ; aucun résultat n'est reporté dans la fiche du jour.
+ */
+export async function antecedentsOf(equipmentId: string, exceptMissionId?: string): Promise<Inspection["antecedents"]> {
+  const previous = (await db.inspections.where("equipmentId").equals(equipmentId).toArray())
+    .filter((i) => !i.deleted && i.missionId !== exceptMissionId && Object.keys(i.results).length > 0)
+    .sort((a, b) => (b.finishedAt ?? b.updatedAt).localeCompare(a.finishedAt ?? a.updatedAt))[0];
+  if (!previous) return undefined;
+  const labels = new Map(previous.sections.flatMap((s) => s.points.map((p) => [p.id, p.label] as const)));
+  const items = Object.entries(previous.results)
+    .filter(([, r]) => r.state === "anomalie")
+    .map(([id, r]) => ({ label: labels.get(id) ?? "Point supprimé du modèle", comment: r.comment }));
+  const observations = (await db.observations.where("inspectionId").equals(previous.id).toArray()).filter((o) => !o.deleted).map((o) => o.text);
+  if (!items.length && !observations.length) return undefined;
+  const mission = await db.missions.get(previous.missionId);
+  return { inspectionId: previous.id, missionRef: mission?.ref ?? "", date: previous.finishedAt ?? previous.updatedAt, items, observations };
 }
 
 export async function createEquipment(input: { family: Family; label: string; companyId?: string; siteId?: string; demo?: boolean } & Partial<Equipment>): Promise<Equipment> {

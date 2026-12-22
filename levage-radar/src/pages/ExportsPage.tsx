@@ -9,6 +9,8 @@ import { Select } from "@/components/ui/field";
 import { useConfirm, useToast } from "@/components/ui/overlay";
 import { exportBackup, exportMission, importBackup, WORK_NOTICE, type ExportFormat } from "@/services/export";
 import { usePrefs } from "@/app/preferences";
+import { MIGRATION_BACKUP_KEY } from "@/services/bootstrap";
+import { downloadBlob, formatDateTime } from "@/lib/util";
 
 const FORMATS: { id: ExportFormat; label: string; desc: string; icon: typeof FileText }[] = [
   { id: "pdf", label: "PDF", desc: "Dossier de travail lisible, avec photos", icon: FileText },
@@ -20,6 +22,7 @@ const FORMATS: { id: ExportFormat; label: string; desc: string; icon: typeof Fil
 
 export default function ExportsPage() {
   const { prefs } = usePrefs();
+  const snapshot = useLiveQuery(async () => (await db.settings.get(MIGRATION_BACKUP_KEY))?.value as { at: string; from: number; to: number; blob: Blob } | undefined, []);
   const [params] = useSearchParams();
   const toast = useToast();
   const confirm = useConfirm();
@@ -96,6 +99,11 @@ export default function ExportsPage() {
             <Button icon={busy === "backup" ? Loader2 : Download} disabled={!!busy} onClick={() => run("backup", exportBackup)}>
               Télécharger la sauvegarde
             </Button>
+            {snapshot && (
+              <Button icon={Download} onClick={() => downloadBlob(snapshot.blob, `instantane_avant_version_${snapshot.to}_${snapshot.at.slice(0, 10)}.zip`)}>
+                Instantané avant mise à jour ({formatDateTime(snapshot.at)})
+              </Button>
+            )}
             <label className="inline-flex">
               <span className="sr-only">Restaurer une sauvegarde</span>
               <input
