@@ -64,6 +64,18 @@
     -webkit-tap-highlight-color: transparent;
     font-size: var(--base-size, 16px);
   }
+  /* Mode terrain : contraste renforcé pour le plein soleil (même palette, valeurs éclaircies). */
+  html[data-field="1"] {
+    --color-bg: #181a1f;
+    --color-bg-2: #22262c;
+    --color-card: #2c323a;
+    --color-card-2: #353c46;
+    --color-line: #6a727e;
+    --color-line-soft: #4c535d;
+    --color-fg: #ffffff;
+    --color-fg-2: #d4d9df;
+    --color-fg-3: #b1b8c1;
+  }
   html[data-density="compact"] {
     --space-row: 0.5rem;
   }

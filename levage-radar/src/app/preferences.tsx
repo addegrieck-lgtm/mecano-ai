@@ -24,6 +24,10 @@ export interface Preferences {
   aiExternalConsent: boolean;
   speechLang: string;
   showDemo: boolean;
+  /** Mode terrain : grandes cibles tactiles et contraste renforcé (propre à cet appareil). */
+  fieldMode: boolean;
+  /** Présentation de la checklist : liste complète ou un point à la fois. */
+  checklistView: "liste" | "point";
 }
 
 export const DEFAULT_PREFS: Preferences = {
@@ -46,6 +50,8 @@ export const DEFAULT_PREFS: Preferences = {
   aiExternalConsent: false,
   speechLang: "fr-FR",
   showDemo: true,
+  fieldMode: false,
+  checklistView: "liste",
 };
 
 const Ctx = createContext<{ prefs: Preferences; set: <K extends keyof Preferences>(k: K, v: Preferences[K]) => Promise<void> }>({
@@ -69,9 +75,11 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.style.setProperty("--accent", prefs.accent);
     root.style.setProperty("--accent-strong", shade(prefs.accent, 18));
-    root.style.setProperty("--base-size", prefs.textSize === "grand" ? "17.5px" : "16px");
+    const base = prefs.textSize === "grand" ? 17.5 : 16;
+    root.style.setProperty("--base-size", `${prefs.fieldMode ? base + 2 : base}px`);
     root.dataset.density = prefs.density;
-  }, [prefs.accent, prefs.textSize, prefs.density]);
+    root.dataset.field = prefs.fieldMode ? "1" : "0";
+  }, [prefs.accent, prefs.textSize, prefs.density, prefs.fieldMode]);
 
   const set = async <K extends keyof Preferences>(k: K, v: Preferences[K]) => {
     const cur = ((await db.settings.get("prefs"))?.value as Partial<Preferences>) ?? {};

@@ -1,4 +1,4 @@
-import { Palette, Type, Rows3, PanelLeft } from "lucide-react";
+import { Palette, Type, Rows3, PanelLeft, HardHat, ListChecks } from "lucide-react";
 import { Card, CardHeader, PageHeader, Segmented } from "@/components/ui/surface";
 import { Toggle } from "@/components/ui/field";
 import { usePrefs } from "@/app/preferences";
@@ -18,6 +18,21 @@ export default function PersonalizationPage() {
     <>
       <PageHeader title="Personnalisation" subtitle="Affichage adapté au terrain" />
       <div className="grid gap-5 max-w-3xl">
+        <Card>
+          <CardHeader title="Mode terrain" icon={HardHat} subtitle="Propre à cet appareil · aussi accessible par le casque en haut de l'écran" />
+          <Toggle checked={prefs.fieldMode} onChange={(v) => set("fieldMode", v)} label="Grandes cibles tactiles et contraste renforcé (gants, plein soleil)" />
+        </Card>
+        <Card>
+          <CardHeader title="Présentation de la checklist" icon={ListChecks} />
+          <Segmented
+            value={prefs.checklistView}
+            onChange={(v) => set("checklistView", v)}
+            options={[
+              { id: "liste", label: "Liste complète" },
+              { id: "point", label: "Un point à la fois" },
+            ]}
+          />
+        </Card>
         <Card>
           <CardHeader title="Couleur d'accent" icon={Palette} />
           <div className="flex flex-wrap gap-3">

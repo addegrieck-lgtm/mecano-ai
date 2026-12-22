@@ -1,36 +1,18 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ChevronDown, Check, X, Minus, CircleDot, MessageSquarePlus, Camera, Filter } from "lucide-react";
+import { ChevronDown, Filter } from "lucide-react";
 import { db } from "@/db/db";
-import { update } from "@/db/repo";
-import { POINT_STATES, type Equipment, type Inspection, type PointResult, type PointState } from "@/db/types";
-import { ProgressBar } from "@/components/ui/surface";
-import { AutoField } from "@/components/ui/field";
+import { POINT_STATES, type Equipment, type Inspection, type PointState } from "@/db/types";
+import { ProgressBar, Segmented } from "@/components/ui/surface";
 import { Button } from "@/components/ui/button";
-import { Sheet } from "@/components/ui/overlay";
+import { Sheet, useToast } from "@/components/ui/overlay";
 import { ObservationComposer } from "@/components/domain/ObservationComposer";
 import { PhotoGallery } from "@/components/domain/photos";
 import { inspectionProgress } from "@/modules/inspection";
-import { cx, nowIso } from "@/lib/util";
-
-const STATE_UI: { state: PointState; icon: typeof Check; active: string; label: string }[] = [
-  { state: "conforme", icon: Check, active: "bg-ok text-white border-ok", label: "Conforme" },
-  { state: "anomalie", icon: X, active: "bg-danger text-white border-danger", label: "Anomalie" },
-  { state: "na", icon: Minus, active: "bg-fg-3 text-bg border-fg-3", label: "N/A" },
-  { state: "a_controler", icon: CircleDot, active: "bg-warn text-[#1b1d21] border-warn", label: "À contrôler" },
-];
-
-/** Enregistre l'état d'un point. Rien n'est jamais déclaré conforme sans action de l'inspecteur. */
-async function setPoint(insp: Inspection, pointId: string, patch: Partial<PointResult>) {
-  const cur = insp.results[pointId];
-  const next: PointResult = { ...cur, ...patch, state: patch.state ?? cur?.state ?? "a_controler", updatedAt: nowIso() };
-  const results = { ...insp.results, [pointId]: next };
-  await update<Inspection>("inspections", insp.id, {
-    results,
-    status: insp.status === "a_faire" ? "en_cours" : insp.status,
-    startedAt: insp.startedAt ?? nowIso(),
-  });
-}
+import { usePrefs } from "@/app/preferences";
+import { cx } from "@/lib/util";
+import { PointDetail, STATE_UI, restorePoint, setPoint } from "./checklist-common";
+import { ChecklistFocus } from "./ChecklistFocus";
 
 export function ChecklistTab({ inspection, equipment }: { inspection: Inspection; equipment: Equipment }) {
   const p = inspectionProgress(inspection);
@@ -38,6 +20,11 @@ export function ChecklistTab({ inspection, equipment }: { inspection: Inspection
   const [open, setOpen] = useState<Set<string>>(() => new Set(inspection.openSection ? [inspection.openSection] : inspection.sections.slice(0, 1).map((s) => s.id)));
   const [detail, setDetail] = useState<string | null>(null);
   const [obsFor, setObsFor] = useState<string | null>(null);
+  /** Point passé en anomalie : la saisie (observation + photos) s'ouvre directement. */
+  const [anomalyFor, setAnomalyFor] = useState<string | null>(null);
+  const { prefs, set } = usePrefs();
+  const toast = useToast();
+  const big = prefs.fieldMode;
   const counts = { conforme: 0, anomalie: 0, na: 0, a_controler: 0 };
   for (const r of Object.values(inspection.results)) counts[r.state]++;
   const obsCount = useLiveQuery(async () => {
@@ -63,6 +50,21 @@ export function ChecklistTab({ inspection, equipment }: { inspection: Inspection
 
   const allPoints = inspection.sections.flatMap((s) => s.points.map((pt) => ({ ...pt, section: s })));
   const obsPoint = allPoints.find((x) => x.id === obsFor);
+  const anomalyPoint = allPoints.find((x) => x.id === anomalyFor);
+
+  /** Ouvre la saisie d'anomalie si le point n'a encore ni observation ni commentaire. */
+  const openAnomaly = (pointId: string) => {
+    if ((obsCount?.get(pointId) ?? 0) === 0 && !inspection.results[pointId]?.comment?.trim()) setAnomalyFor(pointId);
+    else setDetail(pointId);
+  };
+
+  /** Mode liste : enregistre le choix et propose de l'annuler quelques secondes. */
+  const choose = async (pointId: string, label: string, state: PointState) => {
+    const prev = await setPoint(inspection.id, pointId, { state });
+    if (state === "anomalie") openAnomaly(pointId);
+    if (prev?.state !== state)
+      toast(`${POINT_STATES[state]} · ${label}`, "ok", { label: "Annuler", run: () => void restorePoint(inspection.id, pointId, prev) });
+  };
 
   if (!inspection.sections.length)
     return <p className="text-sm text-fg-3">Aucune checklist associée. Ajoutez un modèle pour cette famille dans la Bibliothèque technique.</p>;
@@ -87,14 +89,37 @@ export function ChecklistTab({ inspection, equipment }: { inspection: Inspection
           <span className="text-fg-2">{counts.na} N/A</span>
           <span className="text-[#f0c264]">{p.pending} non renseigné(s)</span>
         </div>
-        <div className="mt-3">
-          <Button size="sm" variant={onlyPending ? "primary" : "secondary"} icon={Filter} onClick={() => setOnlyPending((v) => !v)}>
-            {onlyPending ? "Tous les points" : "Points non renseignés"}
-          </Button>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <Segmented
+            size="sm"
+            value={prefs.checklistView}
+            onChange={(v) => void set("checklistView", v)}
+            options={[
+              { id: "liste", label: "Liste" },
+              { id: "point", label: "Point par point" },
+            ]}
+          />
+          {prefs.checklistView === "liste" && (
+            <Button size="sm" variant={onlyPending ? "primary" : "secondary"} icon={Filter} onClick={() => setOnlyPending((v) => !v)}>
+              {onlyPending ? "Tous les points" : "Points non renseignés"}
+            </Button>
+          )}
         </div>
       </div>
 
-      {inspection.sections.map((s) => {
+      {prefs.checklistView === "point" && (
+        <ChecklistFocus
+          inspection={inspection}
+          equipment={equipment}
+          points={allPoints}
+          counts={{ obs: obsCount, photos: photoCount }}
+          onAnomaly={openAnomaly}
+          onObservation={setObsFor}
+          paused={!!obsFor || !!anomalyFor}
+        />
+      )}
+
+      {prefs.checklistView === "liste" && inspection.sections.map((s) => {
         const pts = s.points.filter((pt) => !onlyPending || !inspection.results[pt.id] || inspection.results[pt.id].state === "a_controler");
         if (onlyPending && !pts.length) return null;
         const done = s.points.filter((pt) => inspection.results[pt.id] && inspection.results[pt.id].state !== "a_controler").length;
@@ -120,14 +145,14 @@ export function ChecklistTab({ inspection, equipment }: { inspection: Inspection
                     <li key={pt.id} className="px-4 py-3">
                       <div className="flex flex-col lg:flex-row lg:items-center gap-3">
                         <button className="flex-1 min-w-0 text-left" onClick={() => setDetail(detail === pt.id ? null : pt.id)}>
-                          <span className="block text-sm">{pt.label}</span>
+                          <span className={cx("block", big ? "text-base" : "text-sm")}>{pt.label}</span>
                           {!!(r?.comment || r?.measure || nObs || nPh) && (
                             <span className="block text-xs text-fg-3 mt-0.5 truncate">
                               {[r?.measure && `Mesure : ${r.measure}`, r?.comment, nObs && `${nObs} observation(s)`, nPh && `${nPh} photo(s)`].filter(Boolean).join(" · ")}
                             </span>
                           )}
                         </button>
-                        <div className="grid grid-cols-4 gap-1.5 lg:w-[340px] shrink-0" role="radiogroup" aria-label={`État : ${pt.label}`}>
+                        <div className={cx("grid grid-cols-4 shrink-0", big ? "gap-2 lg:w-[460px]" : "gap-1.5 lg:w-[340px]")} role="radiogroup" aria-label={`État : ${pt.label}`}>
                           {STATE_UI.map((u) => {
                             const on = r?.state === u.state;
                             return (
@@ -135,13 +160,14 @@ export function ChecklistTab({ inspection, equipment }: { inspection: Inspection
                                 key={u.state}
                                 role="radio"
                                 aria-checked={on}
-                                onClick={() => {
-                                  void setPoint(inspection, pt.id, { state: u.state });
-                                  if (u.state === "anomalie") setDetail(pt.id);
-                                }}
-                                className={cx("flex flex-col items-center justify-center gap-0.5 h-12 rounded-lg border text-[11px] font-semibold whitespace-nowrap transition-colors", on ? u.active : "border-line text-fg-2 hover:border-fg-3 hover:text-fg")}
+                                onClick={() => void choose(pt.id, pt.label, u.state)}
+                                className={cx(
+                                  "flex flex-col items-center justify-center gap-0.5 rounded-lg border font-semibold whitespace-nowrap transition-colors",
+                                  big ? "h-16 text-xs border-2" : "h-12 text-[11px]",
+                                  on ? u.active : "border-line text-fg-2 hover:border-fg-3 hover:text-fg",
+                                )}
                               >
-                                <u.icon className="size-4" />
+                                <u.icon className={big ? "size-5" : "size-4"} />
                                 {u.label}
                               </button>
                             );
@@ -149,24 +175,8 @@ export function ChecklistTab({ inspection, equipment }: { inspection: Inspection
                         </div>
                       </div>
                       {detail === pt.id && (
-                        <div className="mt-3 grid gap-3 rounded-lg bg-bg-2 p-3">
-                          {pt.help && <p className="text-xs text-fg-2">{pt.help}</p>}
-                          <div className="grid sm:grid-cols-2 gap-3">
-                            <AutoField label="Mesure" optional value={r?.measure} onSave={(v) => setPoint(inspection, pt.id, { measure: v })} placeholder="Valeur relevée et unité" />
-                            <AutoField label="Référence" optional value={r?.reference} onSave={(v) => setPoint(inspection, pt.id, { reference: v })} placeholder="Notice, procédure, page…" />
-                          </div>
-                          <AutoField label="Commentaire" optional multiline rows={2} value={r?.comment} onSave={(v) => setPoint(inspection, pt.id, { comment: v })} />
-                          <div className="flex flex-wrap gap-2">
-                            <Button size="sm" icon={MessageSquarePlus} onClick={() => setObsFor(pt.id)}>
-                              Observation
-                            </Button>
-                          </div>
-                          <div>
-                            <p className="text-xs font-medium text-fg-2 mb-2 flex items-center gap-1.5">
-                              <Camera className="size-3.5" /> Photos du point
-                            </p>
-                            <PhotoGallery link={{ inspectionId: inspection.id, pointId: pt.id, equipmentId: equipment.id, missionId: inspection.missionId }} emptyText="Aucune photo pour ce point." />
-                          </div>
+                        <div className="mt-3">
+                          <PointDetail inspection={inspection} equipment={equipment} pointId={pt.id} help={pt.help} onObservation={() => setObsFor(pt.id)} />
                         </div>
                       )}
                     </li>
@@ -186,6 +196,22 @@ export function ChecklistTab({ inspection, equipment }: { inspection: Inspection
             initial={inspection.results[obsPoint.id]?.state === "anomalie" ? { text: "", severity: "anomalie" } : { text: "", severity: "attention" }}
             onDone={() => setObsFor(null)}
           />
+        )}
+      </Sheet>
+
+      <Sheet open={!!anomalyPoint} onClose={() => setAnomalyFor(null)} title="Anomalie : observation et photos">
+        {anomalyPoint && (
+          <div className="grid gap-5">
+            <ObservationComposer
+              target={{ missionId: inspection.missionId, inspectionId: inspection.id, equipmentId: equipment.id, family: equipment.family, sectionId: anomalyPoint.section.id, organ: anomalyPoint.section.title, pointId: anomalyPoint.id, pointLabel: anomalyPoint.label }}
+              initial={{ text: "", severity: "anomalie" }}
+              onDone={() => setAnomalyFor(null)}
+            />
+            <div>
+              <p className="text-sm font-medium mb-2">Photos du point</p>
+              <PhotoGallery link={{ inspectionId: inspection.id, pointId: anomalyPoint.id, equipmentId: equipment.id, missionId: inspection.missionId }} emptyText="Aucune photo pour ce point." />
+            </div>
+          </div>
         )}
       </Sheet>
     </div>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Search, X, Lock, MoreHorizontal } from "lucide-react";
+import { Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Search, X, Lock, MoreHorizontal, HardHat } from "lucide-react";
 import { NAV, MOBILE_TABS } from "./nav";
 import { SearchPalette } from "./SearchPalette";
 import { StatusIndicator } from "./StatusIndicator";
@@ -143,6 +143,13 @@ export function Layout({ onLock }: { onLock: () => void }) {
             <kbd className="hidden lg:inline shrink-0 whitespace-nowrap ml-auto text-[11px] text-fg-3 border border-line rounded px-1.5 py-0.5">Ctrl K</kbd>
           </button>
           <div className="lg:ml-auto flex items-center gap-1">
+            <IconButton
+              icon={HardHat}
+              label={prefs.fieldMode ? "Mode terrain activé (appuyer pour désactiver)" : "Activer le mode terrain"}
+              aria-pressed={prefs.fieldMode}
+              onClick={() => void set("fieldMode", !prefs.fieldMode)}
+              className={cx(prefs.fieldMode && "text-accent bg-card hover:text-accent")}
+            />
             <StatusIndicator />
           </div>
         </header>

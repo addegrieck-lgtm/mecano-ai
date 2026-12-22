@@ -114,7 +114,7 @@ export default function InspectionPage() {
         </span>
       </div>
 
-      <div className="sticky top-14 md:top-16 z-20 -mx-4 md:mx-0 px-4 md:px-0 bg-bg/95 backdrop-blur mb-5">
+      <div className="sticky top-0 z-20 -mx-4 md:mx-0 px-4 md:px-0 bg-bg/95 backdrop-blur mb-5">
         <Tabs<Tab>
           value={tab}
           onChange={setTab}

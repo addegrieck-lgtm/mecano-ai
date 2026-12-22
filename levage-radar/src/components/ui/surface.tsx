@@ -122,6 +122,8 @@ export function Segmented<T extends string>({ options, value, onChange, size = "
           key={o.id}
           onClick={() => onChange(o.id)}
           aria-pressed={value === o.id}
+          aria-label={o.label}
+          title={o.label}
           className={cx(
             "flex items-center gap-1.5 rounded-lg font-medium transition-colors",
             size === "sm" ? "h-7 px-2.5 text-xs" : "h-9 px-3 text-[13px]",

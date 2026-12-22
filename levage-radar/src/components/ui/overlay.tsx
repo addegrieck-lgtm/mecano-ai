@@ -131,7 +131,7 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
             document.body,
           )}
         {createPortal(
-          <div className="fixed z-[70] bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-6 inset-x-0 flex flex-col items-center gap-2 pointer-events-none px-3" aria-live="polite">
+          <div className="fixed z-[70] bottom-[calc(5rem+env(safe-area-inset-bottom)+var(--toast-lift,0px))] lg:bottom-[calc(1.5rem+var(--toast-lift,0px))] inset-x-0 flex flex-col items-center gap-2 pointer-events-none px-3" aria-live="polite">
             {toasts.map((t) => (
               <div key={t.id} className="pointer-events-auto flex items-center gap-2.5 rounded-xl bg-card-2 border border-line pl-3.5 pr-1.5 py-2 shadow-xl text-[13px] md:text-sm animate-up w-full max-w-md">
                 {t.kind === "ok" ? <CheckCircle2 className="size-4 text-ok shrink-0" /> : t.kind === "error" ? <AlertTriangle className="size-4 text-danger shrink-0" /> : <Info className="size-4 text-info shrink-0" />}

@@ -47,13 +47,13 @@ test.describe("parcours inspecteur", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Pont roulant hall A");
     await expect(page.getByText(/0 \/ \d+ points renseignés/)).toBeVisible();
 
-    // Un point en anomalie ouvre le détail ; un autre conforme
+    // Un point conforme ; un point en anomalie ouvre directement la saisie (observation + photos)
     const radios = page.getByRole("radiogroup").first();
     await radios.getByRole("radio", { name: /Conforme/ }).click();
     await expect(radios.getByRole("radio", { name: /Conforme/ })).toHaveAttribute("aria-checked", "true");
     const second = page.getByRole("radiogroup").nth(1);
     await second.getByRole("radio", { name: /Anomalie/ }).click();
-    await page.getByRole("button", { name: "Observation" }).click();
+    await expect(dialog(page).getByText("Anomalie : observation et photos")).toBeVisible();
     await dialog(page).getByLabel("Observation").fill("usure du galet virgule à surveiller point");
     await dialog(page).getByRole("button", { name: "Mettre en forme" }).click();
     await expect(dialog(page).getByText(/Proposition/)).toBeVisible();
@@ -76,6 +76,53 @@ test.describe("parcours inspecteur", () => {
     await page.getByRole("link", { name: /MI-/ }).first().click();
     await expect(page.getByText(/point\(s\) à compléter/)).toBeVisible();
     await expect(page.getByText(/non renseigné/i).first()).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("mode terrain et checklist point par point : avance automatique, annulation, anomalie", async ({ page }) => {
+    const errors = trackErrors(page);
+    await unlock(page);
+    await createCompanyWithSite(page, "Société Terrain");
+    await page.getByRole("button", { name: "Nouvelle mission" }).first().click();
+    await dialog(page).getByRole("button", { name: "Créer la mission" }).click();
+    await expect(page).toHaveURL(/\/missions\//);
+    await page.getByRole("button", { name: "Ajouter" }).first().click();
+    await dialog(page).getByLabel("Désignation").fill("Palan atelier");
+    await dialog(page).getByRole("button", { name: "Ajouter", exact: true }).click();
+    await page.getByRole("link", { name: /Palan atelier/ }).first().click();
+
+    // Mode terrain : interrupteur de l'en-tête, mémorisé
+    await page.getByRole("button", { name: "Activer le mode terrain" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-field", "1");
+
+    // Point par point : un choix fait passer au point suivant non renseigné
+    await page.getByRole("button", { name: "Point par point" }).click();
+    await expect(page.getByText(/^Point 1 \/ \d+$/)).toBeVisible();
+    const group = page.getByRole("radiogroup");
+    await group.getByRole("radio", { name: /Conforme/ }).click();
+    await expect(page.getByText(/^Point 2 \/ \d+$/)).toBeVisible();
+    await expect(page.getByText(/1 \/ \d+ points renseignés/)).toBeVisible();
+
+    // Annulation immédiate : retour au point 1, de nouveau non renseigné
+    await page.getByRole("button", { name: /Annuler « Conforme »/ }).click();
+    await expect(page.getByText(/^Point 1 \/ \d+$/)).toBeVisible();
+    await expect(page.getByText(/0 \/ \d+ points renseignés/)).toBeVisible();
+
+    // Non applicable puis anomalie : la saisie d'anomalie s'ouvre
+    await group.getByRole("radio", { name: /N\/A/ }).click();
+    await expect(page.getByText(/^Point 2 \/ \d+$/)).toBeVisible();
+    await page.getByRole("radiogroup").getByRole("radio", { name: /Anomalie/ }).click();
+    await expect(dialog(page).getByText("Anomalie : observation et photos")).toBeVisible();
+    await dialog(page).getByLabel("Observation").fill("Crochet déformé, linguet absent.");
+    await dialog(page).getByRole("button", { name: "Valider l'observation" }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(page.getByText(/2 \/ \d+ points renseignés/)).toBeVisible();
+    await expect(page.getByText("1 observation(s)")).toBeVisible();
+
+    // Préférences conservées après rechargement
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-field", "1");
+    await expect(page.getByText(/^Point \d+ \/ \d+$/)).toBeVisible();
     expect(errors).toEqual([]);
   });
 
