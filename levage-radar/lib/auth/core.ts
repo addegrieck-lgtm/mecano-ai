@@ -161,6 +161,33 @@ export async function contextFromToken(db: DB, token: string | undefined | null)
   };
 }
 
+/** Connexion désactivée sauf si REQUIRE_LOGIN=true : chaque visiteur utilise le premier administrateur actif. */
+export const loginRequired = () => process.env.REQUIRE_LOGIN === "true";
+
+export async function defaultAdminContext(db: DB): Promise<Ctx | null> {
+  const [row] = await db
+    .select({ user: users, org: organizations })
+    .from(users)
+    .innerJoin(organizations, eq(organizations.id, users.orgId))
+    .where(and(eq(users.role, "ADMIN"), eq(users.active, true)))
+    .orderBy(users.createdAt)
+    .limit(1);
+  if (!row) return null;
+  return {
+    db,
+    user: {
+      id: row.user.id,
+      orgId: row.user.orgId,
+      email: row.user.email,
+      name: row.user.name,
+      role: row.user.role,
+      previousLoginAt: row.user.previousLoginAt,
+    },
+    org: { id: row.org.id, name: row.org.name, settings: row.org.settings },
+    perms: resolvePermissions(row.user.role, row.user.extraPermissions, row.org.settings.rolePermissions),
+  };
+}
+
 export async function revokeSession(db: DB, token: string) {
   await db.delete(sessions).where(eq(sessions.id, sha256(token)));
 }

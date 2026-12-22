@@ -38,6 +38,7 @@ Toutes sont décrites dans `.env.example`. Points essentiels :
 | `APP_URL` | production | URL publique (liens des e-mails). |
 | `CRON_SECRET` | pour la collecte planifiée | Secret ≥ 16 caractères exigé par `/api/cron/daily`. |
 | `SETUP_TOKEN` | recommandé | Protège `/setup`. |
+| `REQUIRE_LOGIN` | recommandé | `true` : connexion par mot de passe obligatoire. Absent : **aucune connexion**, tout visiteur agit en tant que premier administrateur. |
 | `SMTP_*`, `EMAIL_FROM` | non | E-mails (rapports, rappels, activation). Sans eux : tout reste consultable dans l'application. |
 | `TED_COUNTRIES` | non | Pays TED (ISO-3), défaut `FRA`. Vide = tous. |
 | `AI_PROVIDER` | non | `none` (défaut, gratuit), `ollama`, `anthropic`. |

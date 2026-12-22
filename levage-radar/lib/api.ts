@@ -1,7 +1,7 @@
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { getDb } from "@/lib/db";
-import { contextFromToken } from "@/lib/auth/core";
+import { contextFromToken, defaultAdminContext, loginRequired } from "@/lib/auth/core";
 import { SESSION_COOKIE } from "@/lib/auth/server";
 import type { Ctx } from "@/lib/context";
 import { AppError, httpStatus, publicMessage } from "@/lib/errors";
@@ -17,7 +17,7 @@ export function assertSameOrigin(req: NextRequest) {
 export async function apiCtx(req: NextRequest): Promise<Ctx> {
   assertSameOrigin(req);
   const db = await getDb();
-  const ctx = await contextFromToken(db, req.cookies.get(SESSION_COOKIE)?.value);
+  const ctx = (await contextFromToken(db, req.cookies.get(SESSION_COOKIE)?.value)) ?? (loginRequired() ? null : await defaultAdminContext(db));
   if (!ctx) throw new AppError("Session expirée ou révoquée : reconnectez-vous.", "UNAUTHENTICATED");
   return ctx;
 }

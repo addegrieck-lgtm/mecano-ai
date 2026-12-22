@@ -3,7 +3,7 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
-import { contextFromToken } from "./core";
+import { contextFromToken, defaultAdminContext, loginRequired } from "./core";
 import type { Ctx } from "@/lib/context";
 import type { Permission } from "./permissions";
 
@@ -22,11 +22,10 @@ export function cookieOptions(expires: Date) {
 /** Contexte de la requête courante (mémorisé pour la durée du rendu). */
 export const getCtx = cache(async (): Promise<Ctx | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!token) return null;
   const db = await getDb();
   const ctx = await contextFromToken(db, token);
-  if (!ctx) return null;
-  if (ctx.renewed) {
+  if (!ctx) return loginRequired() ? null : defaultAdminContext(db);
+  if (ctx.renewed && token) {
     try {
       (await cookies()).set(SESSION_COOKIE, token, cookieOptions(ctx.renewed));
     } catch {
