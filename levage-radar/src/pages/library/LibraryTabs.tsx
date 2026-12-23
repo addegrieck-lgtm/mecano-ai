@@ -15,6 +15,7 @@ import { COMPONENT_BY_ID, COMPONENTS } from "@/modules/referential/components";
 import { REGULATORY } from "@/modules/referential/regulatory";
 import { METHODS } from "@/modules/referential/model";
 import { DataStatusBadge, NatureBadge } from "@/components/domain/badges";
+import { AddLinkForm } from "@/components/domain/TechnicalProfile";
 import { MATCH_TONE, openDocFile } from "@/components/domain/DocumentList";
 import { searchDocuments } from "@/services/documents";
 import { JOB_LABEL, docAnalyze, enqueue, runPendingJobs } from "@/services/automation";
@@ -276,6 +277,7 @@ export function LibraryDocumentsTab() {
           </Link>
         </p>
       )}
+      <AddLinkForm />
       <Input aria-label="Rechercher dans le texte des documents" placeholder="Rechercher dans le texte des documents (ex. « fin de course »)…" value={q} onChange={(e) => setQ(e.target.value)} />
       {q.trim().length > 1 && (
         <Card>
@@ -296,7 +298,7 @@ export function LibraryDocumentsTab() {
       )}
       {!docs.length && (
         <EmptyState icon={FileText} title="Aucun document pour l'instant">
-          Les documentations sont recherchées et enregistrées automatiquement dès qu'un fabricant et un modèle sont identifiés.
+          Les documentations sont recherchées et enregistrées automatiquement dès qu'un fabricant et un modèle sont identifiés. Vous pouvez aussi coller le lien d'une notice ci-dessus.
         </EmptyState>
       )}
       {grouped.map(({ c, list }) =>
@@ -477,7 +479,7 @@ export function AutomationTab() {
   const jobs = useLiveQuery(() => db.jobs.toArray(), [], [] as Job[]);
   const health = useLiveQuery(async () => {
     try {
-      return (await (await fetch("/api/health")).json()) as { docSearch?: boolean };
+      return (await (await fetch("/api/health")).json()) as { docSearch?: string | false };
     } catch {
       return {};
     }
@@ -504,7 +506,7 @@ export function AutomationTab() {
           <div className="grid gap-1.5 text-sm">
             <p className="flex items-center gap-2">
               {health?.docSearch ? <Check className="size-4 text-ok" /> : <AlertTriangle className="size-4 text-warn" />}
-              Recherche Internet : {health?.docSearch ? "configurée (Brave Search)" : "non configurée — ajoutez la variable BRAVE_API_KEY dans Vercel. Le reste fonctionne sans elle."}
+              Recherche Internet : {health?.docSearch ? `configurée (${health.docSearch === "tavily" ? "Tavily" : health.docSearch === "brave" ? "Brave Search" : health.docSearch})` : "non configurée — ajoutez la variable TAVILY_API_KEY dans Vercel. En attendant, « Ajouter depuis un lien » fonctionne sans compte."}
             </p>
             <p className="flex items-center gap-2">
               {prefs.aiProvider !== "aucun" ? <Check className="size-4 text-ok" /> : <AlertTriangle className="size-4 text-warn" />}

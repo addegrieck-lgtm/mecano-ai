@@ -11,6 +11,7 @@ import { DocumentList, openDocFile } from "@/components/domain/DocumentList";
 import { DocumentSheet } from "@/components/domain/DocumentSheet";
 import { searchDocuments } from "@/services/documents";
 import { normalize } from "@/lib/util";
+import { AddLinkForm } from "@/components/domain/TechnicalProfile";
 
 export function DocsTab({ equipment }: { equipment: Equipment }) {
   const [adding, setAdding] = useState(false);
@@ -25,6 +26,9 @@ export function DocsTab({ equipment }: { equipment: Equipment }) {
     <div className="grid gap-5">
       <Card>
         <CardHeader title="Documentation de l'équipement" actions={<Button size="sm" variant="primary" icon={Plus} onClick={() => setAdding(true)}>Ajouter</Button>} />
+        <div className="mb-3">
+          <AddLinkForm equipmentId={equipment.id} />
+        </div>
         <DocumentList docs={linked} equipmentId={equipment.id} />
       </Card>
       {linked.some((d) => d.pagesText?.length) && (

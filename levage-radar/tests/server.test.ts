@@ -112,3 +112,37 @@ describe("documentation : recherche et récupération", async () => {
     expect(calls).toBe(1);
   });
 });
+
+describe("recherche : fournisseur Tavily", async () => {
+  const { handleDocSearch, activeProvider } = await import("../server/docs");
+  const { signSession: sign } = await import("../server/core");
+  const env = { APP_PIN: "424242", SESSION_SECRET: "s", TAVILY_API_KEY: "tvly-test" };
+  const cookie = { cookie: `mi_session=${encodeURIComponent(sign(env, Date.now() + 60_000))}` };
+
+  it("choix du fournisseur selon les clés présentes", () => {
+    expect(activeProvider({})).toBeNull();
+    expect(activeProvider({ BRAVE_API_KEY: "b" })).toBe("brave");
+    expect(activeProvider({ BRAVE_API_KEY: "b", TAVILY_API_KEY: "t" })).toBe("tavily");
+    expect(activeProvider({ DOC_SEARCH_PROVIDER: "brave", TAVILY_API_KEY: "t" })).toBeNull();
+  });
+
+  it("interroge Tavily avec la clé serveur, convertit site: en filtre de domaine", async () => {
+    const sent: { auth: string; body: Record<string, unknown> }[] = [];
+    const orig = globalThis.fetch;
+    globalThis.fetch = (async (_u: string, init: RequestInit) => {
+      sent.push({ auth: String((init.headers as Record<string, string>).Authorization), body: JSON.parse(String(init.body)) });
+      return new Response(JSON.stringify({ results: [{ title: "450AJ Operator Manual", url: "https://www.jlg.com/m/450aj.pdf", content: "manual" }, { title: "http", url: "http://x.example/a.pdf", content: "" }] }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const r = await handleDocSearch({ method: "POST", headers: cookie, body: { queries: ['"JLG" "450AJ" manual', "site:jlg.com 450AJ manual"] } }, env, null);
+      const b = r.body as { provider: string; results: { url: string; isPdf: boolean }[] };
+      expect(r.status).toBe(200);
+      expect(b.provider).toBe("tavily");
+      expect(b.results).toEqual([expect.objectContaining({ url: "https://www.jlg.com/m/450aj.pdf", isPdf: true })]);
+      expect(sent[0].auth).toBe("Bearer tvly-test");
+      expect(sent[1].body).toMatchObject({ query: "450AJ manual", include_domains: ["jlg.com"] });
+    } finally {
+      globalThis.fetch = orig;
+    }
+  });
+});

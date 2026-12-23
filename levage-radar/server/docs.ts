@@ -13,6 +13,7 @@ import { readCookie, SESSION_COOKIE, verifySession, type ApiRequest, type ApiRes
 
 export interface DocsEnv extends Env {
   BRAVE_API_KEY?: string;
+  TAVILY_API_KEY?: string;
   DOC_SEARCH_PROVIDER?: string;
 }
 
@@ -53,7 +54,48 @@ const brave: Provider = async (queries, env) => {
   return out.filter((r) => (seen.has(r.url) ? false : (seen.add(r.url), true)));
 };
 
-const PROVIDERS: Record<string, Provider> = { brave };
+function toResult(title: string, url: string, description: string, query: string): SearchResult | null {
+  if (!url.startsWith("https://")) return null;
+  try {
+    return { title: strip(title), url, description: strip(description).slice(0, 400), isPdf: /\.pdf($|\?|#)/i.test(url), host: new URL(url).hostname, query };
+  } catch {
+    return null;
+  }
+}
+
+/** Tavily : quota gratuit sans carte bancaire. « site:domaine » est converti en filtre de domaine. */
+const tavily: Provider = async (queries, env) => {
+  const out: SearchResult[] = [];
+  for (const query of queries) {
+    const site = query.match(/\bsite:(\S+)/)?.[1];
+    const q = query.replace(/\bsite:\S+/, "").trim();
+    const r = await fetch("https://api.tavily.com/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.TAVILY_API_KEY}` },
+      body: JSON.stringify({ query: q, search_depth: "basic", max_results: 10, include_answer: false, ...(site ? { include_domains: [site] } : {}) }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (r.status === 401 || r.status === 403) throw Object.assign(new Error("Clé Tavily refusée."), { code: "SEARCH_KEY_REJECTED" });
+    if (r.status === 429 || r.status === 432 || r.status === 433) throw Object.assign(new Error("Quota de recherche atteint, nouvel essai plus tard."), { code: "RATE_LIMITED" });
+    if (!r.ok) throw new Error(`Recherche indisponible (${r.status}).`);
+    const body = (await r.json()) as { results?: { title?: string; url?: string; content?: string }[] };
+    for (const x of body.results ?? []) {
+      const res = toResult(x.title ?? "", x.url ?? "", x.content ?? "", query);
+      if (res) out.push(res);
+    }
+  }
+  const seen = new Set<string>();
+  return out.filter((r) => (seen.has(r.url) ? false : (seen.add(r.url), true)));
+};
+
+const PROVIDERS: Record<string, Provider> = { brave, tavily };
+const KEY_OF: Record<string, keyof DocsEnv> = { brave: "BRAVE_API_KEY", tavily: "TAVILY_API_KEY" };
+
+/** Fournisseur actif : imposé par DOC_SEARCH_PROVIDER, sinon le premier dont la clé est présente. */
+export function activeProvider(env: DocsEnv): string | null {
+  if (env.DOC_SEARCH_PROVIDER) return PROVIDERS[env.DOC_SEARCH_PROVIDER] && env[KEY_OF[env.DOC_SEARCH_PROVIDER]] ? env.DOC_SEARCH_PROVIDER : null;
+  return env.TAVILY_API_KEY ? "tavily" : env.BRAVE_API_KEY ? "brave" : null;
+}
 
 function authed(req: ApiRequest, env: Env) {
   return verifySession(env, readCookie(req, SESSION_COOKIE));
@@ -63,10 +105,9 @@ function authed(req: ApiRequest, env: Env) {
 export async function handleDocSearch(req: ApiRequest, env: DocsEnv, _q: Query | null): Promise<ApiResponse> {
   if (req.method !== "POST") return { status: 405, body: { error: "Méthode non autorisée." } };
   if (!authed(req, env)) return { status: 401, body: { error: "Session expirée.", code: "UNAUTHENTICATED" } };
-  const providerId = env.DOC_SEARCH_PROVIDER ?? "brave";
+  const providerId = activeProvider(env);
+  if (!providerId) return { status: 503, body: { error: "Recherche Internet non configurée (variable TAVILY_API_KEY sur le serveur).", code: "SEARCH_NOT_CONFIGURED" } };
   const provider = PROVIDERS[providerId];
-  if (!provider || (providerId === "brave" && !env.BRAVE_API_KEY))
-    return { status: 503, body: { error: "Recherche Internet non configurée (variable BRAVE_API_KEY sur le serveur).", code: "SEARCH_NOT_CONFIGURED" } };
   const queries = ((req.body as { queries?: unknown })?.queries ?? []) as unknown[];
   const clean = queries.filter((x): x is string => typeof x === "string" && x.trim().length > 1 && x.length <= 300).slice(0, 4);
   if (!clean.length) return { status: 400, body: { error: "Requête vide." } };

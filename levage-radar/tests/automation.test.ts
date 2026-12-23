@@ -20,7 +20,7 @@ import { db, useTestDb } from "@/db/db";
 import { bootstrap } from "@/services/bootstrap";
 import { createEquipment, addEquipmentToMission, createMission } from "@/services/actions";
 import { setField } from "@/components/domain/Identification";
-import { runPendingJobs, buildQueries } from "@/services/automation";
+import { runPendingJobs, buildQueries, addDocumentFromLink } from "@/services/automation";
 import { setSetting } from "@/db/repo";
 
 const PDF = btoa("%PDF-1.4 notice");
@@ -116,6 +116,25 @@ describe("bibliothèque automatique : de la plaque à la fiche enrichie", () => 
     expect(docs.length).toBe(2);
     expect(docs.filter((d) => d.access === "enregistre").length).toBe(1);
     expect((await db.journal.toArray()).some((j) => j.kind === "doublon")).toBe(true);
+  });
+
+  it("lien collé : rattaché à l'équipement, téléchargé, lu et analysé automatiquement", async () => {
+    mockServer([]);
+    const eq = await createEquipment({ family: "levage", label: "Nacelle 2", typeId: "pemp_articulee" });
+    await setField(eq, "manufacturer", { value: "JLG", source: "saisie", status: "confirme" });
+    await setField((await db.equipment.get(eq.id))!, "model", { value: "450AJ", source: "saisie", status: "confirme" });
+    await runPendingJobs();
+    await expect(addDocumentFromLink("http://x.example/a.pdf")).rejects.toThrow(/https/);
+    const doc = await addDocumentFromLink("https://www.jlg.com/manuals/450AJ-operator.pdf", { equipmentId: eq.id });
+    expect(doc.equipmentIds).toEqual([eq.id]);
+    expect(doc.matchLevel).toBe("exact");
+    await runPendingJobs();
+    const fresh = (await db.documents.get(doc.id))!;
+    expect(fresh.access).toBe("enregistre");
+    expect(fresh.pagesText?.length).toBe(3);
+    expect((await db.extractions.where("documentId").equals(doc.id).count()) > 0).toBe(true);
+    const again = await addDocumentFromLink("https://www.jlg.com/manuals/450AJ-operator.pdf");
+    expect(again.id).toBe(doc.id);
   });
 
   it("requêtes structurées incluant le site officiel", () => {

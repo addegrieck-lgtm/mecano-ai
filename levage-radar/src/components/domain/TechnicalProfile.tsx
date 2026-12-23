@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Boxes, ExternalLink, RefreshCw, Search, Factory, History as HistoryIcon, Scale, Lock } from "lucide-react";
+import { Boxes, ExternalLink, RefreshCw, Search, Factory, History as HistoryIcon, Scale, Lock, Link2 as LinkIcon } from "lucide-react";
 import { db } from "@/db/db";
 import { ID_FIELDS, type Equipment } from "@/db/types";
 import { Badge, Card, CardHeader } from "@/components/ui/surface";
@@ -242,6 +242,7 @@ export function CatalogCard({ equipment }: { equipment: Equipment }) {
             {docs.length} document(s) trouvé(s) pour ce modèle — <Link className="underline" to={`/bibliotheque?onglet=documents&modele=${model?.id}`}>voir dans la bibliothèque</Link>
           </p>
         )}
+        <AddLinkForm equipmentId={equipment.id} />
       </div>
     </Card>
   );
@@ -282,5 +283,40 @@ export function FieldHistoryCard({ equipment }: { equipment: Equipment }) {
         ))}
       </ul>
     </Card>
+  );
+}
+
+/** Ajout d'une notice par lien : téléchargement, lecture, classement et analyse automatiques. */
+export function AddLinkForm({ equipmentId }: { equipmentId?: string }) {
+  const toast = useToast();
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (!url.trim() || busy) return;
+    setBusy(true);
+    try {
+      const { addDocumentFromLink } = await import("@/services/automation");
+      await addDocumentFromLink(url, { equipmentId });
+      setUrl("");
+      toast("Lien ajouté : téléchargement et lecture automatiques en cours");
+    } catch (e) {
+      toast((e as Error).message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form
+      className="flex flex-col sm:flex-row gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <Input className="flex-1" aria-label="Lien de la documentation" type="url" inputMode="url" placeholder="Coller le lien d'une notice (https://…)" value={url} onChange={(e) => setUrl(e.target.value)} />
+      <Button type="submit" icon={LinkIcon} disabled={!url.trim() || busy}>
+        Ajouter depuis un lien
+      </Button>
+    </form>
   );
 }

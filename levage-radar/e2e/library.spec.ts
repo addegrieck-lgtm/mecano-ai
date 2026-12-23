@@ -79,6 +79,13 @@ test.describe("bibliothèque technique", () => {
     await page.goto("/bibliotheque?onglet=documents");
     await expect(page.getByText("Verlinde EUROBLOC VT3 – documentation")).toBeVisible();
     await expect(page.getByText("Demag DR-Pro")).toHaveCount(0);
+
+    // Ajout par lien, sans compte de recherche : traité automatiquement (ici, page protégée signalée).
+    await page.route("**/api/docfetch", (r) => r.fulfill({ json: { access: "compte_requis", reason: "Accès refusé par le site (403) : document réservé ou protégé." } }));
+    await page.getByLabel("Lien de la documentation").fill(`https://www.verlinde.com/docs/notice-vt3-${sn}.pdf`);
+    await page.getByRole("button", { name: "Ajouter depuis un lien" }).click();
+    await expect(page.getByText(`notice vt3 ${sn}.pdf`)).toBeVisible();
+    await expect(page.getByText("Accès refusé par le site (403) : document réservé ou protégé.")).toBeVisible({ timeout: 15_000 });
     await page.getByRole("tab", { name: /Journal/ }).click();
     await expect(page.getByText(/Documentation de Verlinde VT3 : 3 résultat\(s\), 1 retenu\(s\)/)).toBeVisible();
     await page.getByRole("tab", { name: /Automatisation/ }).click();

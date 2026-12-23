@@ -214,6 +214,13 @@ export async function handleSync(req: ApiRequest, env: Env, q: Query | null): Pr
   };
 }
 
+/** Fournisseur de recherche documentaire configuré (nom seulement, jamais la clé). */
+function searchProvider(env: Env): string | false {
+  const e = env as Env & { BRAVE_API_KEY?: string; TAVILY_API_KEY?: string; DOC_SEARCH_PROVIDER?: string };
+  if (e.DOC_SEARCH_PROVIDER) return (e.DOC_SEARCH_PROVIDER === "tavily" ? e.TAVILY_API_KEY : e.BRAVE_API_KEY) ? e.DOC_SEARCH_PROVIDER : false;
+  return e.TAVILY_API_KEY ? "tavily" : e.BRAVE_API_KEY ? "brave" : false;
+}
+
 export async function handleHealth(env: Env, q: Query | null): Promise<ApiResponse> {
   let db = "absente";
   if (q) {
@@ -224,5 +231,5 @@ export async function handleHealth(env: Env, q: Query | null): Promise<ApiRespon
       db = "erreur";
     }
   }
-  return { status: 200, body: { app: "MECHANICAL INSPECTOR", pinConfigured: !!env.APP_PIN, database: db, docSearch: !!(env as Env & { BRAVE_API_KEY?: string }).BRAVE_API_KEY } };
+  return { status: 200, body: { app: "MECHANICAL INSPECTOR", pinConfigured: !!env.APP_PIN, database: db, docSearch: searchProvider(env) } };
 }

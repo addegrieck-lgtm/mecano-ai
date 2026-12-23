@@ -267,6 +267,54 @@ async function api<T>(path: string, body: unknown): Promise<{ status: number; da
   return { status: r.status, data };
 }
 
+const PROVIDER_LABEL: Record<string, string> = { tavily: "Tavily", brave: "Brave Search" };
+
+/**
+ * Ajout d'une documentation à partir d'un lien collé par l'inspecteur (sans compte de recherche).
+ * Le document suit ensuite la même chaîne automatique : téléchargement, lecture, classement, analyse.
+ * Le rattachement à l'équipement est le choix de l'inspecteur ; la correspondance au modèle reste
+ * évaluée et signalée « à confirmer » si le lien ne cite pas la référence.
+ */
+export async function addDocumentFromLink(rawUrl: string, ctx: { equipmentId?: string } = {}): Promise<DocumentRef> {
+  let url: URL;
+  try {
+    url = new URL(rawUrl.trim());
+  } catch {
+    throw new Error("Adresse invalide : collez un lien complet commençant par https://");
+  }
+  if (url.protocol !== "https:") throw new Error("Seuls les liens https:// sont acceptés.");
+  const existing = alive(await db.documents.toArray()).find((d) => d.url === url.toString());
+  const eq = ctx.equipmentId ? await db.equipment.get(ctx.equipmentId) : undefined;
+  if (existing) {
+    if (eq && !existing.equipmentIds.includes(eq.id)) await update<DocumentRef>("documents", existing.id, { equipmentIds: [...existing.equipmentIds, eq.id] }, { summary: `Document rattaché à ${eq.label}` });
+    return existing;
+  }
+  const maker = eq?.manufacturerId ? await db.manufacturers.get(eq.manufacturerId) : undefined;
+  const model = eq?.modelId ? await db.models.get(eq.modelId) : undefined;
+  const title = decodeURIComponent(url.pathname.split("/").filter(Boolean).pop() ?? url.hostname).replace(/[-_]+/g, " ");
+  const s = maker && model ? scoreResult({ title, url: url.toString(), description: "" }, { manufacturer: maker.name, aliases: maker.aliases, website: maker.website, model: model.name }) : undefined;
+  const exact = s?.level === "exact";
+  const doc = await create<DocumentRef>("documents", {
+    title: title || url.hostname,
+    kind: guessKind(`${title} ${url}`),
+    manufacturer: maker?.name ?? eq?.fields.manufacturer?.value,
+    model: model?.name ?? eq?.fields.model?.value,
+    manufacturerId: maker?.id,
+    modelId: model?.id,
+    equipmentIds: eq ? [eq.id] : [],
+    source: s?.official ? "Site officiel du fabricant" : url.hostname,
+    url: url.toString(),
+    consultedAt: nowIso(),
+    matchLevel: exact ? "exact" : eq ? "variante" : "incertain",
+    variantNote: exact ? undefined : "Lien ajouté par l'inspecteur : correspondance au modèle à confirmer à la lecture.",
+    access: "lien",
+    autoFound: { query: "Lien ajouté par l'inspecteur", score: s?.score ?? 0, reasons: s?.reasons ?? ["lien fourni par l'inspecteur"], provider: "Lien ajouté", at: nowIso() },
+  });
+  await journal("telechargement", `Lien ajouté : ${doc.title}`, { entity: "documents", entityId: doc.id, url: doc.url, detail: eq ? `Rattaché à ${eq.label}.` : undefined });
+  await enqueue("doc_fetch", `fetch:${doc.id}`, { id: doc.id });
+  return doc;
+}
+
 export function buildQueries(maker: Pick<Manufacturer, "name" | "website">, model: string): string[] {
   const host = maker.website ? new URL(maker.website).hostname.replace(/^www\./, "") : "";
   return [`"${maker.name}" "${model}" operator manual pdf`, `"${maker.name}" "${model}" notice d'utilisation pdf`, `"${maker.name}" "${model}" service manual specifications`, ...(host ? [`site:${rootDomain(host)} ${model} manual`] : [])];
@@ -278,7 +326,7 @@ async function docSearch(modelId: string) {
   const maker = await db.manufacturers.get(model.manufacturerId);
   if (!maker) return;
   const queries = buildQueries(maker, model.name);
-  const { status, data } = await api<{ results?: SearchHit[]; error?: string; code?: string }>("/api/docsearch", { queries });
+  const { status, data } = await api<{ results?: SearchHit[]; provider?: string; error?: string; code?: string }>("/api/docsearch", { queries });
   if (status === 503) {
     await journal("recherche", `Recherche en ligne non configurée — ${maker.name} ${model.name}`, { result: "ignore", detail: data.error });
     throw Object.assign(new Error(data.error ?? "Recherche non configurée."), { final: true });
@@ -314,7 +362,7 @@ async function docSearch(modelId: string) {
       matchLevel: s.level === "exact" ? "exact" : "gamme",
       variantNote: s.level === "exact" ? undefined : "Référence proche : gamme ou variante à confirmer.",
       access: "lien",
-      autoFound: { query: r.query, score: s.score, reasons: s.reasons, provider: "Brave Search", at: nowIso() },
+      autoFound: { query: r.query, score: s.score, reasons: s.reasons, provider: PROVIDER_LABEL[data.provider ?? ""] ?? data.provider ?? "Recherche", at: nowIso() },
     });
     created++;
     known.add(r.url);
